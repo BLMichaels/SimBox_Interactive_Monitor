@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SimBox Interactive Monitor</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23000'/%3E%3Cpath d='M3 18h7l3-9 4 15 3-9h9' fill='none' stroke='%232b8cff' stroke-width='2.5' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Arimo:wght@400;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<meta http-equiv="Cache-Control" content="no-cache">
+<script>
+  // load the newest styles and scripts on every visit so updates show up without a hard refresh
+  window.__V = Date.now().toString(36);
+  document.write('<link rel="stylesheet" href="style.css?v=' + window.__V + '">');
+</script>
+</head>
+<body>
+<main id="landing" class="landing">
+  <img class="l-logo" src="simbox-logo.png" alt="SimBox" width="900" height="165">
+  <div class="l-card">
+    <div class="l-brand">
+      <svg viewBox="0 0 48 48" width="44" height="44" aria-hidden="true"><rect x="2" y="6" width="44" height="30" rx="5" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M8 23h8l3-8 5 14 3-6h13" fill="none" stroke="#2b8cff" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><path d="M18 42h12M24 36v6" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>
+      <div><h1>SimBox Interactive Monitor</h1><p>Show the monitor on one screen and control it from another device.</p></div>
+    </div>
+    <label class="l-field"><span>Room code</span>
+      <div class="l-code"><input type="text" id="roomInput" maxlength="8" autocomplete="off" spellcheck="false" aria-label="Room code"><button class="btn" id="newCode" type="button">New code</button></div>
+    </label>
+    <div class="l-roles">
+      <button class="role" id="asMonitor" type="button"><strong>Open as monitor</strong><span>For the room screen learners see</span></button>
+      <button class="role" id="asController" type="button"><strong>Open as controller</strong><span>For your tablet, phone or laptop</span></button>
+    </div>
+    <button class="btn l-share" id="landShare" type="button">Send the controller to a phone</button>
+    <ol class="l-steps">
+      <li>On your phone, tablet or computer, choose Open as controller, or tap Send the controller to a phone.</li>
+      <li>On the room screen learners see, type the same room code and choose Open as monitor.</li>
+    </ol>
+    <p class="l-err" id="landErr" role="alert"></p>
+  </div>
+  <img class="l-babies" src="simbox-babies.png" alt="SimBox" width="235" height="82">
+</main>
+
+<header id="ctlBar" class="ctl-bar" hidden>
+  <div class="cb-left">
+    <svg viewBox="0 0 48 48" width="26" height="26" aria-hidden="true"><rect x="2" y="6" width="44" height="30" rx="5" fill="none" stroke="currentColor" stroke-width="3"/><path d="M8 23h8l3-8 5 14 3-6h13" fill="none" stroke="#2b8cff" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/></svg>
+    <span class="cb-title">Controller</span>
+    <span class="cb-room">Room <b id="cbRoom"></b></span>
+  </div>
+  <div class="cb-right"><button class="btn sm" id="ctlHome" type="button">Home</button><button class="btn sm" id="ctlShare" type="button">Share</button><div class="cb-status"><span class="dot" id="cbDot"></span><span id="cbText">Connecting</span></div></div>
+</header>
+
+<div id="monChip" class="mon-chip" hidden><span class="dot" id="mcDot"></span><span id="mcText">Connecting</span><button class="mc-home" id="monHome" type="button">Home</button></div>
+
+<div id="viewport" hidden>
+  <div id="stage" aria-label="Simulated patient monitor display">
+    <img class="stage-logo" src="simbox-logo.png" alt="" width="131" height="24">
+    <div id="banner" class="banner" hidden></div>
+    <div class="lbl ecg-c" id="leadLbl" style="font-size:42px;top:38.5px;left:6px;--sx:0.94">II</div>
+    <div class="calbar" style="left:80px;top:95px;height:101px"></div>
+    <div class="lbl ecg-c" style="font-size:35px;top:108px;left:88px;--sx:0.98">1mV</div>
+    <canvas id="ecgCv" class="wave" data-x="163" data-y="30" data-w="1428" data-h="185"></canvas>
+    <div class="block" id="hrBlock">
+    <div class="lbl ecg-c" style="font-size:42px;top:43.5px;left:1601px;--sx:0.94">HR</div>
+    <div class="lim hr-lim" id="hrHi" style="font-size:35px;top:92.4px;right:248px;--sx:0.91">140</div>
+    <div class="lim hr-lim" id="hrLo" style="font-size:35px;top:130.4px;right:248px;--sx:0.91">80</div>
+    <div class="num ecg-c" id="hrNum" style="font-size:191px;top:78px;right:10px;--sx:0.65">170</div>
+    </div>
+<div class="block" id="plethBlock">
+    <div class="lbl pl-c" style="font-size:42px;top:248.5px;left:6px;--sx:0.94">Pleth</div>
+    <div class="pline bright" style="top:268px"></div>
+    <div class="pline" style="top:300px"></div>
+    <div class="pline" style="top:415px"></div>
+    <div class="pline bright" style="top:446px"></div>
+    <canvas id="plCv" class="wave" data-x="163" data-y="258" data-w="1428" data-h="196"></canvas>
+    </div>
+<div class="block" id="spo2Block">
+    <div class="lbl pl-c" style="font-size:42px;top:253.5px;left:1599px;--sx:0.94">SpO<sub>2</sub></div>
+    <div class="lim sp-lim" id="spHi" style="font-size:35px;top:302.4px;right:248px;--sx:0.91">100</div>
+    <div class="lim sp-lim" id="spLo" style="font-size:35px;top:340.4px;right:248px;--sx:0.91">92</div>
+    <div class="num pl-c" id="spNum" style="font-size:191px;top:288px;right:24px;--sx:0.92">96</div>
+    </div>
+<div class="block" id="co2Block">
+    <div class="lbl rr-c" style="font-size:42px;top:457.5px;left:5px;--sx:0.97">CO<sub>2</sub></div>
+    <div class="lim rr-c" id="co2ScHi" style="font-size:34px;top:463.6px;right:1753px;--sx:1">50</div>
+    <div class="lim co2-mid" id="co2ScMid" style="font-size:34px;top:556.6px;right:1753px;--sx:1">25</div>
+    <div class="lim rr-c" style="font-size:34px;top:638.6px;right:1753px;--sx:1">0</div>
+    <div class="cline" style="top:478px"></div>
+    <div class="cline mid" style="top:567px"></div>
+    <div class="cline" style="top:656px"></div>
+    <canvas id="co2Cv" class="wave" data-x="163" data-y="458" data-w="1428" data-h="206"></canvas>
+    <div class="lbl rr-c" style="font-size:42px;top:462.5px;left:1599px;--sx:1">etCO<sub>2</sub></div>
+    <div class="lim rr-lim" id="co2Hi" style="font-size:35px;top:511.4px;right:248px;--sx:0.91">65</div>
+    <div class="lim rr-lim" id="co2Lo" style="font-size:35px;top:549.4px;right:248px;--sx:0.91">25</div>
+    <div class="num rr-c" id="co2Num" style="font-size:165px;top:499.5px;right:20px;--sx:0.88">34</div>
+    <div class="lbl rr-c" style="font-size:32px;top:627.9px;left:1592px;--sx:0.78">imCO<sub>2</sub></div>
+    <div class="lbl rr-lim" id="imNum" style="font-size:35px;top:625.4px;left:1677px;--sx:0.91">4</div>
+    </div>
+<div class="block" id="nibpBlock">
+    <div class="lbl bp-c" style="font-size:42px;top:673.5px;left:11px;--sx:0.94">NIBP</div>
+    <div class="lbl bp-c" id="bpMode" style="font-size:31px;top:674px;left:125px;--sx:0.93">Manual</div>
+    <div class="lbl bp-c" id="bpTime" style="font-size:31px;top:674px;left:288px;--sx:0.93">11:01</div>
+    <div class="lbl bp-c" style="font-size:32px;top:722.8px;left:12px;--sx:0.92">Sys.</div>
+    <div class="lim bp-lim" id="bpHi" style="font-size:35px;top:760.4px;right:1838px;--sx:0.91">120</div>
+    <div class="lim bp-lim" id="bpLo" style="font-size:35px;top:799.4px;right:1838px;--sx:0.91">70</div>
+    <div class="num bp-c" id="bpNum" style="font-size:75px;top:706px;left:117px;--sx:0.97">78/50</div>
+    <div class="num bp-c" id="bpMap" style="font-size:63px;top:784.7px;left:152px;--sx:0.96">(59)</div>
+    </div>
+<div class="block" id="rrBlock">
+    <div class="lbl rr-c" id="rrLbl" style="font-size:42px;top:673.5px;left:939px;--sx:0.9">awRR</div>
+    <div class="lim rr-lim" id="rrHi" style="font-size:35px;top:722.4px;right:908px;--sx:0.91">40</div>
+    <div class="lim rr-lim" id="rrLo" style="font-size:35px;top:760.4px;right:908px;--sx:0.91">15</div>
+    <div class="num rr-c" id="rrNum" style="font-size:191px;top:708px;left:1038px;--sx:0.91">30</div>
+    </div>
+<div class="block" id="tempBlock">
+    <div class="lbl ecg-c" id="tLbl" style="font-size:42px;top:673.5px;left:1600px;--sx:0.9">Tperi</div>
+    <div class="lim hr-lim" id="tHi" style="font-size:35px;top:722.4px;right:248px;--sx:0.91">101.0</div>
+    <div class="lim hr-lim" id="tLo" style="font-size:35px;top:760.4px;right:248px;--sx:0.91">79.0</div>
+    <div class="num ecg-c" id="tNum" style="font-size:191px;top:708px;right:8px;--sx:0.58">98.6</div>
+    </div>
+  </div>
+</div>
+
+<button id="gear" class="gear" aria-label="Open monitor controls" title="Controls (C)">
+  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>
+</button>
+
+<aside id="panel" class="panel" aria-label="Monitor controls" hidden>
+  <header class="p-head">
+    <div class="p-title">
+      <svg viewBox="0 0 32 32" width="22" height="22" aria-hidden="true"><rect width="32" height="32" rx="6" fill="#0d1512"/><path d="M3 18h7l3-9 4 15 3-9h9" fill="none" stroke="#2b8cff" stroke-width="2.5" stroke-linejoin="round"/></svg>
+      <span>Monitor controls</span>
+    </div>
+    <button class="icon-btn" id="closePanel" aria-label="Close controls">&times;</button>
+  </header>
+  <div class="p-body" id="pBody"></div>
+  <footer class="p-foot">
+    <label class="chk"><input type="checkbox" id="liveMode" checked> Live updates</label>
+    <button class="btn primary" id="applyBtn" disabled>Apply changes</button>
+  </footer>
+</aside>
+
+<div id="shareModal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="shTitle">
+  <div class="modal-card">
+    <button class="icon-btn modal-x" id="shClose" type="button" aria-label="Close">&times;</button>
+    <h2 id="shTitle">Open the controller on a phone</h2>
+    <div class="qr" id="shQr" aria-label="QR code for the controller link"></div>
+    <p class="sh-note">Scan with the phone camera. It opens the controller for room <b id="shRoom"></b>.</p>
+    <input type="text" id="shLink" readonly aria-label="Controller link">
+    <div class="sh-btns"><button class="btn" id="shCopy" type="button">Copy link</button><button class="btn primary" id="shShare" type="button">Share</button></div>
+    <p class="sh-msg" id="shMsg" role="status"></p>
+  </div>
+</div>
+
+<script>
+  (function () { var q = document.createElement('script'); q.src = 'qrcode.js?v=' + window.__V; document.body.appendChild(q); })();
+  (function () { var s = document.createElement('script'); s.src = 'remote.js?v=' + window.__V; document.body.appendChild(s); })();
+</script>
+</body>
+</html>
