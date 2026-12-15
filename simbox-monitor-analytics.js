@@ -48,29 +48,47 @@ function elapsed(person) {
   return Math.max(0, Math.min(43200, Math.round((Date.now() - t) / 1000)));
 }
 function personMeta(person) {
-  const meta = {
-    personRole: 'facilitator',
-  };
-  const email = clip(person.email, 64);
-  if (email) meta.personEmail = email;
+  const meta = {};
+  const email = clip(person && person.email, 64);
+  if (!email) return meta;
+  meta.personRole = 'facilitator';
+  meta.personEmail = email;
   return meta;
 }
 
 let seq = 0;
 let vitalTimer = null;
+let detailsTimer = null;
 let lastVital = '';
 let exited = false;
+let usedMarked = false;
+let fallbackClient = '';
 const openedRoles = {};
 
+function activeCode() {
+  const person = readStore();
+  if (person && ROOM_RE.test(person.code || '')) return person.code;
+  const fromBody = clean(document.body && document.body.dataset.room);
+  if (ROOM_RE.test(fromBody)) return fromBody;
+  const fromUrl = clean(new URLSearchParams(location.search).get('room'));
+  return ROOM_RE.test(fromUrl) ? fromUrl : '';
+}
+function ensureClient() {
+  const person = readStore();
+  if (person && person.clientId) return person.clientId;
+  if (!fallbackClient) fallbackClient = clientId();
+  return fallbackClient;
+}
 function eventBody(type, eventKey, metadata) {
   const person = readStore() || {};
+  const code = activeCode();
   return {
     event_type: type,
     case_key: CASE_KEY,
-    session_id: person.code,
+    session_id: code,
     event_key: eventKey,
     occurred_at: new Date().toISOString(),
-    elapsed_seconds: elapsed(person),
+    elapsed_seconds: person.code === code ? elapsed(person) : 0,
     delivery_context: delivery(),
     device_type: deviceType(),
     app_version: APP_VERSION,
@@ -87,21 +105,70 @@ async function postEvent(body) {
   if (!res.ok) throw new Error('record failed');
 }
 function sendCheckpoint(action, extra) {
-  const person = readStore();
-  if (!person || !person.code || !person.clientId) return;
+  const code = activeCode();
+  const id = ensureClient();
+  if (!code || !id) return;
   seq += 1;
-  const metadata = Object.assign({ kind: 'monitor', action: clip(action, 32) }, personMeta(person), extra || {});
+  const metadata = Object.assign({ kind: 'monitor', action: clip(action, 32) }, personMeta(readStore() || {}), extra || {});
   const mode = document.body.dataset.mode;
   if (mode === 'monitor' || mode === 'controller') metadata.deviceRole = mode;
-  const key = `mon.${person.code}.${person.clientId}.${Date.now().toString(36)}.${seq}`;
+  const key = `mon.${code}.${id}.${Date.now().toString(36)}.${seq}`;
   postEvent(eventBody('case_checkpoint', key, metadata)).catch(() => {});
 }
 function sendStarted(extra) {
-  const person = readStore();
-  if (!person || !person.code) return;
-  const metadata = Object.assign({ kind: 'monitor', action: 'simulation_started' }, personMeta(person), extra || {});
+  const code = activeCode();
+  if (!code) return;
+  const metadata = Object.assign({ kind: 'monitor', action: 'simulation_started' }, personMeta(readStore() || {}), extra || {});
   metadata.deviceRole = 'controller';
-  postEvent(eventBody('case_started', `mon.${person.code}.started`, metadata)).catch(() => {});
+  postEvent(eventBody('case_started', `mon.${code}.started`, metadata)).catch(() => {});
+}
+function reachBody(code, action) {
+  if (!ROOM_RE.test(code)) return null;
+  const person = readStore() || {};
+  const metadata = { kind: 'reach', action: action };
+  if (person.code === code && person.email) {
+    metadata.personRole = 'facilitator';
+    metadata.personEmail = clip(person.email, 64);
+    if (Number.isInteger(person.participants)) metadata.participantCount = person.participants;
+  }
+  return {
+    event_type: 'case_checkpoint',
+    case_key: CASE_KEY,
+    session_id: code,
+    event_key: `mon.${code}.reach.${action}`,
+    occurred_at: new Date().toISOString(),
+    elapsed_seconds: person.code === code ? elapsed(person) : 0,
+    delivery_context: delivery(),
+    device_type: deviceType(),
+    app_version: APP_VERSION,
+    metadata: metadata,
+  };
+}
+function postReach(code, action, beacon) {
+  const body = reachBody(code, action);
+  if (!body) return;
+  if (beacon && navigator.sendBeacon) {
+    try {
+      const blob = new Blob([JSON.stringify(body)], { type: 'text/plain' });
+      if (navigator.sendBeacon(ENDPOINT, blob)) return;
+    } catch (e) {}
+  }
+  postEvent(body).catch(() => {});
+}
+function scheduleDetails() {
+  clearTimeout(detailsTimer);
+  detailsTimer = setTimeout(() => {
+    const gate = $('gate');
+    if (!gate || gate.hidden) return;
+    postReach(clean($('sessionCode').value), 'facilitator_details', false);
+  }, 2000);
+}
+function markUsed() {
+  if (usedMarked) return;
+  const code = activeCode();
+  if (!code) return;
+  usedMarked = true;
+  postReach(code, 'used', false);
 }
 
 function note(action, snap) {
@@ -119,27 +186,40 @@ function note(action, snap) {
       lastVital = sig;
       sendCheckpoint(action, extra);
     }, 2000);
+    markUsed();
     return;
   }
   if (action === 'simulation_started') sendStarted(extra);
   sendCheckpoint(action, extra);
+  markUsed();
 }
 function opened(role) {
   if (role !== 'monitor' && role !== 'controller') return;
   if (openedRoles[role]) return;
   openedRoles[role] = true;
   sendCheckpoint('opened', { deviceRole: role });
+  markUsed();
 }
 function leave() {
   if (exited) return;
-  const person = readStore();
-  if (!person || !person.code) return;
+  const gate = $('gate');
+  if (gate && !gate.hidden) {
+    exited = true;
+    clearTimeout(detailsTimer);
+    clearTimeout(vitalTimer);
+    postReach(clean($('sessionCode').value), 'facilitator_details', true);
+    return;
+  }
+  const mode = document.body.dataset.mode;
+  if (mode !== 'monitor' && mode !== 'controller') return;
+  const code = activeCode();
+  const id = ensureClient();
+  if (!code || !id) return;
   exited = true;
   clearTimeout(vitalTimer);
-  const metadata = Object.assign({ kind: 'monitor', action: 'exited' }, personMeta(person));
-  const mode = document.body.dataset.mode;
-  if (mode === 'monitor' || mode === 'controller') metadata.deviceRole = mode;
-  const body = eventBody('case_exited', `mon.${person.code}.${person.clientId}.exit`, metadata);
+  const metadata = Object.assign({ kind: 'monitor', action: 'exited' }, personMeta(readStore() || {}));
+  metadata.deviceRole = mode;
+  const body = eventBody('case_exited', `mon.${code}.${id}.exit`, metadata);
   try {
     const blob = new Blob([JSON.stringify(body)], { type: 'text/plain' });
     if (navigator.sendBeacon && navigator.sendBeacon(ENDPOINT, blob)) return;
@@ -176,7 +256,10 @@ function enter(code, role) {
   if (!room) return;
   room.lock(code);
   if (role === 'monitor' || role === 'controller') room.open(role);
-  else $('landing').hidden = false;
+  else {
+    $('landing').hidden = false;
+    postReach(code, 'main_screen', false);
+  }
 }
 
 async function submit(ev) {
@@ -185,6 +268,7 @@ async function submit(ev) {
   const person = formPerson();
   const problem = invalid(person);
   if (problem) { err.textContent = problem; return; }
+  clearTimeout(detailsTimer);
   const btn = $('gateSubmit');
   btn.disabled = true;
   err.textContent = 'Recording this session…';
@@ -205,6 +289,7 @@ async function submit(ev) {
     sessionStorage.removeItem(STORE);
     err.textContent = 'Could not record this session. Check the connection and try again.';
     btn.disabled = false;
+    scheduleDetails();
   }
 }
 
@@ -221,12 +306,14 @@ function boot() {
   $('newSession').addEventListener('click', () => {
     $('sessionCode').value = newCode();
     $('gateErr').textContent = '';
+    scheduleDetails();
   });
   $('sessionCode').addEventListener('input', () => {
     const el = $('sessionCode');
     const p = el.selectionStart;
     el.value = clean(el.value);
     if (p != null) el.setSelectionRange(p, p);
+    scheduleDetails();
   });
   $('gateForm').addEventListener('submit', submit);
   window.addEventListener('pagehide', leave);
@@ -243,6 +330,7 @@ function boot() {
   }
   $('sessionCode').value = newCode();
   prefill(saved);
+  scheduleDetails();
 }
 
 window.SimBoxMonitorBoot = boot;
