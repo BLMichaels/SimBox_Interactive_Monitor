@@ -43,10 +43,7 @@
         </select>
       </label>
     </div>
-    <label class="l-field"><span>Session code</span>
-      <div class="l-code"><input type="text" id="sessionCode" maxlength="8" autocomplete="off" spellcheck="false" aria-label="Session code" required><button class="btn" id="newSession" type="button">New code</button></div>
-    </label>
-    <p class="hint">This session code is the room code on the QR code you show next.</p>
+    <input type="hidden" id="sessionCode" value="">
     <button class="btn primary" id="gateSubmit" type="submit">Continue</button>
     <p class="l-err" id="gateErr" role="alert"></p>
   </form>

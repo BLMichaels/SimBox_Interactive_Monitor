@@ -303,18 +303,6 @@ function boot() {
     sessionStorage.removeItem(STORE);
     location.href = location.pathname;
   });
-  $('newSession').addEventListener('click', () => {
-    $('sessionCode').value = newCode();
-    $('gateErr').textContent = '';
-    scheduleDetails();
-  });
-  $('sessionCode').addEventListener('input', () => {
-    const el = $('sessionCode');
-    const p = el.selectionStart;
-    el.value = clean(el.value);
-    if (p != null) el.setSelectionRange(p, p);
-    scheduleDetails();
-  });
   $('gateForm').addEventListener('submit', submit);
   window.addEventListener('pagehide', leave);
   const pendingRole = urlRole === 'monitor' || urlRole === 'controller' ? urlRole : '';
