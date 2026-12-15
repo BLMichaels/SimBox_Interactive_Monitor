@@ -16,26 +16,74 @@
 </script>
 </head>
 <body>
-<main id="landing" class="landing">
+<main id="gate" class="landing">
+  <img class="l-logo" src="simbox-logo.png" alt="SimBox" width="900" height="165">
+  <form id="gateForm" class="l-card l-wide">
+    <div class="l-brand">
+      <svg viewBox="0 0 48 48" width="44" height="44" aria-hidden="true"><rect x="2" y="6" width="44" height="30" rx="5" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M8 23h8l3-8 5 14 3-6h13" fill="none" stroke="#2b8cff" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><path d="M18 42h12M24 36v6" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>
+      <div><h1>Before you open the monitor</h1><p>Everyone in this simulation uses the same session code. That code is also the room code, so the session can later be tied to each facilitator and participant.</p></div>
+    </div>
+    <fieldset class="l-roles">
+      <legend class="l-legend">I am</legend>
+      <label class="role"><input type="radio" name="personRole" value="facilitator" required><span><strong>Facilitator</strong><span>Running the simulation</span></span></label>
+      <label class="role"><input type="radio" name="personRole" value="participant"><span><strong>Participant</strong><span>Joining this session</span></span></label>
+    </fieldset>
+    <div class="l-grid">
+      <label class="l-field"><span>Full name</span><input type="text" id="gateName" name="name" autocomplete="name" maxlength="64" required></label>
+      <label class="l-field"><span>Email</span><input type="email" id="gateEmail" name="email" autocomplete="email" maxlength="64" required></label>
+      <label class="l-field"><span>City</span><input type="text" id="gateCity" name="city" autocomplete="address-level2" maxlength="64" required></label>
+      <label class="l-field"><span>State</span>
+        <select id="gateState" name="state" autocomplete="address-level1" required>
+          <option value="">Select</option>
+          <option value="AL">Alabama</option><option value="AK">Alaska</option><option value="AZ">Arizona</option><option value="AR">Arkansas</option>
+          <option value="CA">California</option><option value="CO">Colorado</option><option value="CT">Connecticut</option><option value="DE">Delaware</option>
+          <option value="DC">District of Columbia</option><option value="FL">Florida</option><option value="GA">Georgia</option><option value="HI">Hawaii</option>
+          <option value="ID">Idaho</option><option value="IL">Illinois</option><option value="IN">Indiana</option><option value="IA">Iowa</option>
+          <option value="KS">Kansas</option><option value="KY">Kentucky</option><option value="LA">Louisiana</option><option value="ME">Maine</option>
+          <option value="MD">Maryland</option><option value="MA">Massachusetts</option><option value="MI">Michigan</option><option value="MN">Minnesota</option>
+          <option value="MS">Mississippi</option><option value="MO">Missouri</option><option value="MT">Montana</option><option value="NE">Nebraska</option>
+          <option value="NV">Nevada</option><option value="NH">New Hampshire</option><option value="NJ">New Jersey</option><option value="NM">New Mexico</option>
+          <option value="NY">New York</option><option value="NC">North Carolina</option><option value="ND">North Dakota</option><option value="OH">Ohio</option>
+          <option value="OK">Oklahoma</option><option value="OR">Oregon</option><option value="PA">Pennsylvania</option><option value="RI">Rhode Island</option>
+          <option value="SC">South Carolina</option><option value="SD">South Dakota</option><option value="TN">Tennessee</option><option value="TX">Texas</option>
+          <option value="UT">Utah</option><option value="VT">Vermont</option><option value="VA">Virginia</option><option value="WA">Washington</option>
+          <option value="WV">West Virginia</option><option value="WI">Wisconsin</option><option value="WY">Wyoming</option>
+        </select>
+      </label>
+      <label class="l-field"><span>Hospital</span><input type="text" id="gateHospital" name="hospital" maxlength="64" required></label>
+      <label class="l-field"><span>Number of participants</span><input type="number" id="gateCount" name="participants" min="1" max="500" step="1" inputmode="numeric" required></label>
+    </div>
+    <label class="l-field"><span>Session code</span>
+      <div class="l-code"><input type="text" id="sessionCode" maxlength="8" autocomplete="off" spellcheck="false" aria-label="Session code" required><button class="btn" id="newSession" type="button">New code</button></div>
+    </label>
+    <p class="hint">Share this session code with the room. The monitor and every phone use it as the room code.</p>
+    <button class="btn primary" id="gateSubmit" type="submit">Continue</button>
+    <p class="l-err" id="gateErr" role="alert"></p>
+  </form>
+  <img class="l-babies" src="simbox-babies.png" alt="SimBox" width="235" height="82">
+</main>
+<main id="landing" class="landing" hidden>
   <img class="l-logo" src="simbox-logo.png" alt="SimBox" width="900" height="165">
   <div class="l-card">
     <div class="l-brand">
       <svg viewBox="0 0 48 48" width="44" height="44" aria-hidden="true"><rect x="2" y="6" width="44" height="30" rx="5" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M8 23h8l3-8 5 14 3-6h13" fill="none" stroke="#2b8cff" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><path d="M18 42h12M24 36v6" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>
       <div><h1>SimBox Interactive Monitor</h1><p>Show the monitor on one screen and control it from another device.</p></div>
     </div>
-    <label class="l-field"><span>Room code</span>
-      <div class="l-code"><input type="text" id="roomInput" maxlength="8" autocomplete="off" spellcheck="false" aria-label="Room code"><button class="btn" id="newCode" type="button">New code</button></div>
+    <label class="l-field"><span>Session code</span>
+      <div class="l-code"><input type="text" id="roomInput" maxlength="8" autocomplete="off" spellcheck="false" aria-label="Session code" readonly><button class="btn" id="newCode" type="button" hidden>New code</button></div>
     </label>
+    <p class="hint">This session code is the room code. Everyone who joins with it is tied to the same session.</p>
     <div class="l-roles">
       <button class="role" id="asMonitor" type="button"><strong>Open as monitor</strong><span>For the room screen learners see</span></button>
       <button class="role" id="asController" type="button"><strong>Open as controller</strong><span>For your tablet, phone or laptop</span></button>
     </div>
-    <div class="l-qr"><div class="l-qr-code" id="landQr" aria-label="QR code for the controller"></div><p>Scan with a phone camera to open the controller for this room.</p></div>
+    <div class="l-qr"><div class="l-qr-code" id="landQr" aria-label="QR code for the controller"></div><p>Scan with a phone camera. They enter their details, then the controller opens for this session.</p></div>
     <button class="btn l-share" id="landShare" type="button">Send the controller to a phone</button>
     <ol class="l-steps">
       <li>On your phone, tablet or computer, choose Open as controller, or tap Send the controller to a phone.</li>
-      <li>On the room screen learners see, type the same room code and choose Open as monitor.</li>
+      <li>On the room screen, use this same session code and choose Open as monitor.</li>
     </ol>
+    <button class="btn" id="changeSession" type="button">Change session details</button>
     <p class="l-err" id="landErr" role="alert"></p>
   </div>
   <img class="l-babies" src="simbox-babies.png" alt="SimBox" width="235" height="82">
@@ -45,7 +93,7 @@
   <div class="cb-left">
     <svg viewBox="0 0 48 48" width="26" height="26" aria-hidden="true"><rect x="2" y="6" width="44" height="30" rx="5" fill="none" stroke="currentColor" stroke-width="3"/><path d="M8 23h8l3-8 5 14 3-6h13" fill="none" stroke="#2b8cff" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/></svg>
     <span class="cb-title">Controller</span>
-    <span class="cb-room">Room <b id="cbRoom"></b></span>
+    <span class="cb-room">Session <b id="cbRoom"></b></span>
   </div>
   <div class="cb-right"><button class="btn sm" id="ctlHome" type="button">Home</button><button class="btn sm" id="ctlShare" type="button">Share</button><div class="cb-status"><span class="dot" id="cbDot"></span><span id="cbText">Connecting</span></div></div>
 </header>
@@ -145,7 +193,7 @@
     <button class="icon-btn modal-x" id="shClose" type="button" aria-label="Close">&times;</button>
     <h2 id="shTitle">Open the controller on a phone</h2>
     <div class="qr" id="shQr" aria-label="QR code for the controller link"></div>
-    <p class="sh-note">Scan with the phone camera. It opens the controller for room <b id="shRoom"></b>.</p>
+    <p class="sh-note">Scan with the phone camera. They record their name and session details, then the controller opens for session <b id="shRoom"></b>.</p>
     <input type="text" id="shLink" readonly aria-label="Controller link">
     <div class="sh-btns"><button class="btn" id="shCopy" type="button">Copy link</button><button class="btn primary" id="shShare" type="button">Share</button></div>
     <p class="sh-msg" id="shMsg" role="status"></p>
@@ -155,7 +203,16 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.min.js" crossorigin="anonymous"></script>
 <script>
   (function () { var q = document.createElement('script'); q.src = 'qrcode.js?v=' + window.__V; q.onload = function () { if (window.__qrReady) window.__qrReady(); }; document.body.appendChild(q); })();
-  (function () { var s = document.createElement('script'); s.src = 'remote.js?v=' + window.__V; document.body.appendChild(s); })();
+  (function () {
+    var a = document.createElement('script');
+    a.src = 'simbox-monitor-analytics.js?v=' + window.__V;
+    a.onload = function () {
+      var s = document.createElement('script');
+      s.src = 'remote.js?v=' + window.__V;
+      document.body.appendChild(s);
+    };
+    document.body.appendChild(a);
+  })();
 </script>
 </body>
 </html>

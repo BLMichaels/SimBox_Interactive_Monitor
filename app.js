@@ -122,7 +122,33 @@ function commit(instant) {
   evaluateAlarms();
   saveHash();
   setPending(false);
-  if (MODE === 'controller' && !applyingRemote) REMOTE.send({ t: 'state', s: S, instant: !!instant });
+  if (MODE === 'controller' && !applyingRemote) {
+    REMOTE.send({ t: 'state', s: S, instant: !!instant });
+    trackMonitor(S.standby ? 'standby' : 'vitals');
+  }
+}
+function monitorSnap(extra) {
+  const n = (v) => (typeof v === 'number' && isFinite(v) ? Math.round(v * 10) / 10 : 0);
+  const active = typeof steps !== 'undefined' ? steps.find((s) => s.id === activeStep) : null;
+  return Object.assign({
+    rhythm: String(S.rhythm || '').slice(0, 24),
+    hr: Math.round(n(S.hr)),
+    spo2: Math.round(n(S.spo2)),
+    sys: Math.round(n(S.sys)),
+    dia: Math.round(n(S.dia)),
+    rr: Math.round(n(S.rr)),
+    etco2: Math.round(n(S.etco2)),
+    tempF: n(S.temp),
+    alarm: String(S.alarmMode || '').slice(0, 24),
+    standby: S.standby ? 1 : 0,
+    stepName: active ? String(active.name || '').slice(0, 40) : '',
+  }, extra || {});
+}
+function trackMonitor(action, extra) {
+  if (MODE !== 'controller' || applyingRemote) return;
+  const api = window.SimBoxMonitorAnalytics;
+  if (!api || typeof api.note !== 'function') return;
+  api.note(action, monitorSnap(extra));
 }
 let applyingRemote = false;
 
@@ -785,13 +811,15 @@ function goStep(st) {
 }
 function stepAction(act, id) {
   const i = steps.findIndex((s) => s.id === id); if (i < 0) return;
-  if (act === 'go') { goStep(steps[i]); return; }
+  const stepName = steps[i].name;
+  if (act === 'go') { goStep(steps[i]); trackMonitor('step', { stepName, stepAct: 'go' }); return; }
   if (act === 'update') { steps[i].s = deep(D); }
   else if (act === 'up' && i > 0) [steps[i - 1], steps[i]] = [steps[i], steps[i - 1]];
   else if (act === 'down' && i < steps.length - 1) [steps[i + 1], steps[i]] = [steps[i], steps[i + 1]];
   else if (act === 'del') { if (!confirmDel(id)) return; steps.splice(i, 1); if (activeStep === id) activeStep = null; }
   pushSteps(); refreshPanel(true);
   if (act === 'update') flash(id);
+  if (act === 'update' || act === 'del') trackMonitor('step', { stepName, stepAct: act });
 }
 let pendingDel = null, pendingDelT = 0;
 function confirmDel(id) {
@@ -813,6 +841,7 @@ function saveStep() {
   const st = { id: stepId(), name: name.slice(0, 40), s: deep(D) };
   steps.push(st); if (live) activeStep = st.id;
   pushSteps(); refreshPanel(true);
+  trackMonitor('step', { stepName: st.name, stepAct: 'save' });
 }
 
 /* ---------------- Quick vitals (controller) ---------------- */
@@ -997,12 +1026,18 @@ pBody.addEventListener('click', (e) => {
     const openIdx = [...pBody.querySelectorAll('details')].map((d) => d.open);
     renderPanel();
     pBody.querySelectorAll('details').forEach((d, i) => (d.open = openIdx[i]));
-    changed(); return;
+    changed();
+    trackMonitor('preset', { preset: String(c.dataset.preset || '').slice(0, 40) });
+    return;
   }
-  if (c) { const box = c.parentElement; const key = box.dataset.chips; set(key, c.dataset.v); refreshChips(key); changed(); return; }
-  if (e.target.closest('[data-bpnow]') || e.target.id === 'bpNow') { if (!live) commit(false); measureBP(); if (MODE === 'controller') REMOTE.send({ t: 'cmd', c: 'nibp' }); }
-  if (e.target.closest('[data-start]')) { D.standby = false; commit(true); refreshPanel(true); return; }
-  if (e.target.id === 'silence') silence();
+  if (c) {
+    const box = c.parentElement; const key = box.dataset.chips; set(key, c.dataset.v); refreshChips(key); changed();
+    if (key === 'rhythm') trackMonitor('rhythm', { rhythm: String(c.dataset.v || '').slice(0, 24) });
+    return;
+  }
+  if (e.target.closest('[data-bpnow]') || e.target.id === 'bpNow') { if (!live) commit(false); measureBP(); if (MODE === 'controller') REMOTE.send({ t: 'cmd', c: 'nibp' }); trackMonitor('nibp'); }
+  if (e.target.closest('[data-start]')) { D.standby = false; commit(true); trackMonitor('simulation_started'); refreshPanel(true); return; }
+  if (e.target.id === 'silence') { silence(); trackMonitor('silence'); }
 });
 
 function silence(fromRemote) { if (MODE === 'controller' && !fromRemote) REMOTE.send({ t: 'cmd', c: 'silence' }); silencedUntil = now() + 120; const b = $('silence'); if (b) { b.textContent = 'Silenced'; setTimeout(() => (b.textContent = 'Silence 2 min'), 2500); } }

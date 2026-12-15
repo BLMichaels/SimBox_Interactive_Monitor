@@ -250,8 +250,20 @@ function start(r, code) {
   s.src = 'app.js?v=' + (window.__V || Date.now().toString(36));
   s.onload = connect;
   document.body.appendChild(s);
+  if (window.SimBoxMonitorAnalytics) window.SimBoxMonitorAnalytics.opened(role);
 }
 
-const qRole = params.get('role');
-if ((qRole === 'monitor' || qRole === 'controller') && ROOM_RE.test(clean(params.get('room')))) start(qRole, clean(params.get('room')));
+function lockCode(code) {
+  const c = clean(code);
+  input.value = c;
+  input.readOnly = true;
+  $('newCode').hidden = true;
+  drawLandQr();
+}
+window.SimBoxMonitorRoom = {
+  lock: lockCode,
+  open: pick,
+  code: () => clean(input.value),
+};
+if (typeof window.SimBoxMonitorBoot === 'function') window.SimBoxMonitorBoot();
 })();
