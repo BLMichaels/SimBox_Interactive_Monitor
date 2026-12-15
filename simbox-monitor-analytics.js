@@ -169,7 +169,7 @@ function invalid(person) {
   if (person.city.length < 2) return 'Enter the city.';
   if (!person.region) return 'Choose a state.';
   if (person.organization.length < 2) return 'Enter the hospital, agency, or institution.';
-  if (!Number.isInteger(person.participants) || person.participants < 0 || person.participants > 500) return 'Enter the number of participants, from 0 to 500.';
+  if (!Number.isInteger(person.participants) || person.participants < 1 || person.participants > 25) return 'Choose the number of Participants, from 1 to 25.';
   if (!ROOM_RE.test(person.code)) return 'Use a session code of 6 to 8 letters or numbers.';
   return '';
 }
@@ -181,7 +181,7 @@ function prefill(saved) {
   if (saved.region) $('gateState').value = saved.region;
   if (saved.organization) $('gateOrg').value = saved.organization;
   else if (saved.hospital) $('gateOrg').value = saved.hospital;
-  if (saved.participants) $('gateCount').value = String(saved.participants);
+  if (saved.participants >= 1 && saved.participants <= 25) $('gateCount').value = String(saved.participants);
 }
 function enter(code, role) {
   $('gate').hidden = true;
