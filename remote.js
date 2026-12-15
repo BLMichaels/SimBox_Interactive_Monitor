@@ -31,6 +31,9 @@ input.addEventListener('keydown', (e) => { if (e.key === 'Enter') pick('controll
 function controllerLink(code) {
   return `${location.origin}${location.pathname}?room=${code}&role=controller`;
 }
+function monitorLink(code) {
+  return `${location.origin}${location.pathname}?room=${code}&role=monitor`;
+}
 function openShare(code) {
   if (!ROOM_RE.test(code)) { $('landErr').textContent = 'Use a room code of 6 to 8 letters or numbers.'; input.focus(); return; }
   const link = controllerLink(code);
@@ -49,7 +52,7 @@ function drawLandQr() {
   const code = clean(input.value);
   const box = $('landQr');
   if (!ROOM_RE.test(code)) { box.innerHTML = ''; return; }
-  try { const qr = window.qrcode(0, 'M'); qr.addData(controllerLink(code)); qr.make(); box.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); } catch (e) { box.innerHTML = ''; }
+  try { const qr = window.qrcode(0, 'M'); qr.addData(monitorLink(code)); qr.make(); box.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); } catch (e) { box.innerHTML = ''; }
 }
 input.addEventListener('input', drawLandQr);
 $('newCode').addEventListener('click', drawLandQr);

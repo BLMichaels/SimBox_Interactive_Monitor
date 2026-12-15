@@ -46,7 +46,7 @@ function elapsed(person) {
 }
 function personMeta(person) {
   const meta = {
-    personRole: person.role === 'participant' ? 'participant' : 'facilitator',
+    personRole: 'facilitator',
   };
   const email = clip(person.email, 64);
   if (email) meta.personEmail = email;
@@ -200,19 +200,6 @@ function prefill(saved) {
   if (saved.participants) $('gateCount').value = String(saved.participants);
   syncOrgFields();
 }
-function joinStore(code) {
-  const existing = readStore();
-  if (existing && existing.code === code && existing.clientId && !existing.joined) return existing;
-  const person = {
-    code,
-    clientId: (existing && existing.code === code && existing.clientId) ? existing.clientId : clientId(),
-    role: 'facilitator',
-    joined: true,
-    at: new Date().toISOString(),
-  };
-  writeStore(person);
-  return person;
-}
 function enter(code, role) {
   $('gate').hidden = true;
   const room = window.SimBoxMonitorRoom;
@@ -278,40 +265,16 @@ function boot() {
   });
   $('gateForm').addEventListener('submit', submit);
   $('gateOrgType').addEventListener('change', syncOrgFields);
-  $('showJoin').addEventListener('click', () => {
-    $('gateForm').hidden = true;
-    $('joinForm').hidden = false;
-    $('joinCode').value = clean($('sessionCode').value);
-    $('joinErr').textContent = '';
-    $('joinCode').focus();
-  });
-  $('backToSetup').addEventListener('click', () => {
-    $('joinForm').hidden = true;
-    $('gateForm').hidden = false;
-  });
-  $('joinCode').addEventListener('input', () => {
-    const el = $('joinCode');
-    const p = el.selectionStart;
-    el.value = clean(el.value);
-    if (p != null) el.setSelectionRange(p, p);
-  });
-  $('joinForm').addEventListener('submit', (ev) => {
-    ev.preventDefault();
-    const code = clean($('joinCode').value);
-    if (!ROOM_RE.test(code)) { $('joinErr').textContent = 'Use a session code of 6 to 8 letters or numbers.'; return; }
-    joinStore(code);
-    const role = urlRole === 'monitor' || urlRole === 'controller' ? urlRole : '';
-    enter(code, role);
-  });
   window.addEventListener('pagehide', leave);
   const pendingRole = urlRole === 'monitor' || urlRole === 'controller' ? urlRole : '';
-  if (urlRoom && ROOM_RE.test(urlRoom)) {
-    if (!(saved && saved.code === urlRoom && saved.clientId && !saved.joined)) joinStore(urlRoom);
+  // A QR code or controller link already names the room and the screen. Open it.
+  // A visit with no role is the facilitator, even if a room code is in the address.
+  if (urlRoom && ROOM_RE.test(urlRoom) && pendingRole) {
     enter(urlRoom, pendingRole);
     return;
   }
-  if (saved && saved.code && ROOM_RE.test(saved.code)) {
-    enter(saved.code, pendingRole);
+  if (saved && saved.code && !saved.joined && ROOM_RE.test(saved.code)) {
+    enter(saved.code, '');
     return;
   }
   $('sessionCode').value = newCode();

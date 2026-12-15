@@ -13,6 +13,12 @@
   // load the newest styles and scripts on every visit so updates show up without a hard refresh
   window.__V = Date.now().toString(36);
   document.write('<link rel="stylesheet" href="style.css?v=' + window.__V + '">');
+  var q = new URLSearchParams(location.search);
+  var role = q.get('role');
+  var room = (q.get('room') || '').toUpperCase();
+  if ((role === 'monitor' || role === 'controller') && /^[A-Z0-9]{6,8}$/.test(room)) {
+    document.documentElement.classList.add('simbox-direct');
+  }
 </script>
 </head>
 <body>
@@ -21,7 +27,7 @@
   <form id="gateForm" class="l-card l-wide">
     <div class="l-brand">
       <svg viewBox="0 0 48 48" width="44" height="44" aria-hidden="true"><rect x="2" y="6" width="44" height="30" rx="5" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M8 23h8l3-8 5 14 3-6h13" fill="none" stroke="#2b8cff" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><path d="M18 42h12M24 36v6" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>
-      <div><h1>Facilitator details</h1><p>Record this once before you run the simulation. The session code is also the room code. Participants join with that code and do not fill this out.</p></div>
+      <div><h1>Facilitator details</h1><p>Record this once before you run the simulation. On the next screen, show participants the QR code. That opens their monitor. They do not use this page.</p></div>
     </div>
     <div class="l-grid">
       <label class="l-field"><span>Full name</span><input type="text" id="gateName" name="name" autocomplete="name" maxlength="64" required></label>
@@ -62,21 +68,9 @@
     <label class="l-field"><span>Session code</span>
       <div class="l-code"><input type="text" id="sessionCode" maxlength="8" autocomplete="off" spellcheck="false" aria-label="Session code" required><button class="btn" id="newSession" type="button">New code</button></div>
     </label>
-    <p class="hint">Share this session code with the room. The monitor and every phone use it as the room code.</p>
+    <p class="hint">This session code is the room code on the QR code you show next.</p>
     <button class="btn primary" id="gateSubmit" type="submit">Continue</button>
-    <button class="btn" id="showJoin" type="button">Joining with a code? Skip this form</button>
     <p class="l-err" id="gateErr" role="alert"></p>
-  </form>
-  <form id="joinForm" class="l-card" hidden>
-    <div class="l-brand">
-      <div><h1>Join a session</h1><p>Enter the session code from the facilitator. Participants do not record their name or organization.</p></div>
-    </div>
-    <label class="l-field"><span>Session code</span>
-      <input type="text" id="joinCode" maxlength="8" autocomplete="off" spellcheck="false" aria-label="Session code" required>
-    </label>
-    <button class="btn primary" type="submit">Continue</button>
-    <button class="btn" id="backToSetup" type="button">I am the facilitator</button>
-    <p class="l-err" id="joinErr" role="alert"></p>
   </form>
   <img class="l-babies" src="simbox-babies.png" alt="SimBox" width="235" height="82">
 </main>
@@ -90,16 +84,16 @@
     <label class="l-field"><span>Session code</span>
       <div class="l-code"><input type="text" id="roomInput" maxlength="8" autocomplete="off" spellcheck="false" aria-label="Session code" readonly><button class="btn" id="newCode" type="button" hidden>New code</button></div>
     </label>
-    <p class="hint">This session code is the room code. Participants use it to join without filling out the form.</p>
+    <p class="hint">Show the QR code below to the participants. Scanning it opens the monitor.</p>
     <div class="l-roles">
       <button class="role" id="asMonitor" type="button"><strong>Open as monitor</strong><span>For the room screen learners see</span></button>
       <button class="role" id="asController" type="button"><strong>Open as controller</strong><span>For your tablet, phone or laptop</span></button>
     </div>
-    <div class="l-qr"><div class="l-qr-code" id="landQr" aria-label="QR code for the controller"></div><p>Scan with a phone camera. The controller opens for this session without another form.</p></div>
-    <button class="btn l-share" id="landShare" type="button">Send the controller to a phone</button>
+    <div class="l-qr"><div class="l-qr-code" id="landQr" aria-label="QR code for the participant monitor"></div><p>Participants scan this to open the monitor. They do not come to this page.</p></div>
+    <button class="btn l-share" id="landShare" type="button">Open the controller on your phone</button>
     <ol class="l-steps">
-      <li>On your phone, tablet or computer, choose Open as controller, or tap Send the controller to a phone.</li>
-      <li>On the room screen, use this same session code and choose Open as monitor.</li>
+      <li>Show this QR code to the participants so their monitor opens.</li>
+      <li>On your own phone, tablet, or computer, choose Open as controller.</li>
     </ol>
     <button class="btn" id="changeSession" type="button">Change session details</button>
     <p class="l-err" id="landErr" role="alert"></p>
