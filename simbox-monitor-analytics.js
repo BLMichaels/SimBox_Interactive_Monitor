@@ -156,9 +156,6 @@ function formPerson() {
     role: 'facilitator',
     name: clip($('gateName').value, 64),
     email: clip($('gateEmail').value, 64).toLowerCase(),
-    city: clip($('gateCity').value, 64),
-    region: clip($('gateState').value, 8),
-    organization: clip($('gateOrg').value, 64),
     participants: Math.round(Number($('gateCount').value)),
     at: new Date().toISOString(),
   };
@@ -166,10 +163,7 @@ function formPerson() {
 function invalid(person) {
   if (person.name.length < 2) return 'Enter your full name.';
   if (!EMAIL_RE.test(person.email) || person.email.length > 64) return 'Enter an email of 64 characters or fewer.';
-  if (person.city.length < 2) return 'Enter the city.';
-  if (!person.region) return 'Choose a state.';
-  if (person.organization.length < 2) return 'Enter the hospital, agency, or institution.';
-  if (!Number.isInteger(person.participants) || person.participants < 1 || person.participants > 25) return 'Choose the number of Participants, from 1 to 25.';
+  if (!Number.isInteger(person.participants) || person.participants < 0 || person.participants > 25) return 'Choose the number of Participants.';
   if (!ROOM_RE.test(person.code)) return 'Use a session code of 6 to 8 letters or numbers.';
   return '';
 }
@@ -177,11 +171,7 @@ function prefill(saved) {
   if (!saved || saved.joined) return;
   if (saved.name) $('gateName').value = saved.name;
   if (saved.email) $('gateEmail').value = saved.email;
-  if (saved.city) $('gateCity').value = saved.city;
-  if (saved.region) $('gateState').value = saved.region;
-  if (saved.organization) $('gateOrg').value = saved.organization;
-  else if (saved.hospital) $('gateOrg').value = saved.hospital;
-  if (saved.participants >= 1 && saved.participants <= 25) $('gateCount').value = String(saved.participants);
+  if (saved.participants >= 0 && saved.participants <= 25) $('gateCount').value = String(saved.participants);
 }
 function enter(code, role) {
   $('gate').hidden = true;
@@ -207,9 +197,6 @@ async function submit(ev) {
     personRole: person.role,
     personName: person.name,
     personEmail: person.email,
-    personCity: person.city,
-    personRegion: person.region,
-    personOrganization: person.organization,
     participantCount: person.participants,
   };
   try {
