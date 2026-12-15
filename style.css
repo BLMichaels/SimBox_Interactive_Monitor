@@ -133,10 +133,10 @@ kbd { font-family: inherit; font-size: 11px; background: #1b2320; border: 1px so
 .l-code { display: flex; gap: 8px; }
 .l-code input { flex: 1; min-width: 0; font-size: 26px; letter-spacing: .28em; text-transform: uppercase; padding: 10px 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .l-roles { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.role { text-align: left; display: grid; gap: 4px; padding: 16px; border-radius: 12px; background: #111816; border: 1px solid #26312d; color: #e6ebe8; font: inherit; cursor: pointer; transition: border-color .15s, background .15s; }
+.role { text-align: left; display: grid; gap: 4px; padding: 16px; border-radius: 12px; background: #111816; border: 1px solid #2b8cff; color: #e6ebe8; font: inherit; cursor: pointer; transition: border-color .15s, background .15s; }
 .role strong { font-size: 15px; font-weight: 600; }
 .role span { color: #8a9c94; font-size: 13px; }
-.role:hover { border-color: #2b8cff; background: #101a2b; }
+.role:hover { background: #101a2b; box-shadow: 0 0 0 1px #2b8cff; }
 #asController { border-color: #1f5fb8; }
 .l-steps { margin: 0; padding-left: 20px; color: #93a59d; font-size: 13px; line-height: 1.6; }
 .l-err { margin: -8px 0 0; color: #ff8a95; font-size: 13px; min-height: 1em; }
@@ -204,7 +204,7 @@ body:not(.monitor):not(.controller) .gear { display: none; }
 .q-val::-webkit-outer-spin-button, .q-val::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 
 /* SimBox logo above the card */
-.l-logo { width: min(340px, 80%); height: auto; margin-top: 28px; }
+.l-logo { width: min(340px, 80%); height: auto; margin-top: 28px; margin-bottom: 16px; }
 
 /* SimBox babies branding on the start screen */
 .l-babies { width: 110px; height: auto; align-self: end; justify-self: center; margin-top: 8px; opacity: .95; }
@@ -239,4 +239,15 @@ body:not(.monitor):not(.controller) .gear { display: none; }
 .mc-home { margin-left: 6px; padding: 2px 10px; border-radius: 999px; border: 1px solid #2b3632; background: transparent; color: #b9c8c1; font: inherit; cursor: pointer; }
 .mc-home:hover { color: #fff; border-color: #5a6a63; }
 
-.stage-logo { left: 50%; top: 3px; transform: translateX(-50%); width: 131px; height: 24px; opacity: .6; pointer-events: none; }
+.stage-logo { left: 50%; top: 3px; transform: translateX(-50%); width: 131px; height: 24px; opacity: .8; pointer-events: none; }
+
+.l-qr { display: flex; align-items: center; gap: 14px; }
+.l-qr-code { width: 88px; height: 88px; padding: 6px; background: #fff; border-radius: 8px; flex: none; }
+.l-qr-code svg { width: 100%; height: 100%; display: block; }
+.l-qr p { margin: 0; color: #9aa7a1; font-size: 13px; line-height: 1.4; }
+
+.standby-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 12px; padding: 12px 14px; border: 1px solid #2b8cff; border-radius: 10px; background: #0f1a2b; color: #e6ebe8; }
+.standby-bar[hidden] { display: none; }
+.standby-bar div { display: grid; gap: 2px; }
+.standby-bar strong { font-size: 14px; }
+.standby-bar span { font-size: 12.5px; color: #9aa7a1; }

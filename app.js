@@ -19,6 +19,7 @@ const BASE = {
   artifact: false, artifactLevel: 0.6, variation: true, transition: 10, sweep: 75,
   show: { pleth: true, co2: true, nibp: true, rr: true, temp: true },
   sndAlarm: true, sndPulse: true, pitchSpO2: false, volume: 0.6,
+  standby: false,
 };
 const PRESETS = {
   'Normal infant': { hr: 135, etco2: 38, imco2: 0, spo2: 99, sys: 85, dia: 52, mapOverride: '', rr: 38, temp: 98.6, alarmMode: 'auto', artifact: false,
@@ -42,6 +43,7 @@ function withPreset(name) {
 
 /* committed state (what the monitor shows) and draft (what the panel edits) */
 let S = (MODE === 'local' && loadFromHash()) || withPreset('Normal infant');
+if (MODE !== 'local') S.standby = true; // a new room starts on standby until the controller changes something
 let D = deep(S);
 let live = true;
 
@@ -248,6 +250,7 @@ const ECG_BASE = 107, ECG_GAIN = 100; // px within ecg canvas
 const PL_TOP = 10, PL_BOT = 188;        // px within pleth canvas (268 / 446 on stage)
 
 function sampleY(i, t) {
+  if (S.standby) return i === 0 ? ECG_BASE : PL_BOT;
   if (i === 0) return ECG_BASE - ecgAt(t) * ECG_GAIN;
   const v = plethAt(t);
   return PL_BOT - v * (PL_BOT - PL_TOP);
@@ -370,7 +373,7 @@ function scheduleBreaths(upTo) {
   }
 }
 function co2Y(t) {
-  const v = co2At(t);
+  const v = S.standby ? 0 : co2At(t);
   return clamp(CO2_ZERO - (v / S.co2Scale) * CO2_SPAN, 2, co2.h - 2);
 }
 function drawCO2(x0, x1, t0, t1) {
@@ -430,6 +433,10 @@ const disp = { hr: 0, spo2: 0, rr: 0, temp: 0, etco2: 0, imco2: 0 };
 let lastNumUpdate = { hr: 0, spo2: 0, rr: 0, co2: 0 };
 function fmtTemp(f) { return S.tUnit === 'C' ? ((f - 32) * 5 / 9).toFixed(1) : f.toFixed(1); }
 function updateNumerics(force) {
+  if (S.standby) {
+    ['hrNum', 'spNum', 'rrNum', 'co2Num', 'imNum', 'tNum'].forEach((id) => { $(id).textContent = '--'; $(id).style.setProperty('--sx', '0.92'); });
+    return;
+  }
   const t = now();
   const v = S.variation;
   if (force || t - lastNumUpdate.hr > 1) {
@@ -493,6 +500,7 @@ function applyStatic() {
 }
 const mapOf = (s) => (s.mapOverride !== '' && s.mapOverride != null) ? Math.round(+s.mapOverride) : Math.round(s.dia + (s.sys - s.dia) / 3);
 function renderBP() {
+  if (S.standby) { $('bpNum').textContent = '--/--'; $('bpMap').textContent = '(--)'; $('bpMap').style.visibility = 'visible'; return; }
   $('bpNum').textContent = `${S.sys}/${S.dia}`;
   $('bpMap').textContent = `(${mapOf(S)})`;
   $('bpMap').style.visibility = 'visible';
@@ -503,7 +511,7 @@ let bpMeasuring = false;
 let lastAutoBp = now();
 function clock() { const d = new Date(); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
 function measureBP() {
-  if (bpMeasuring) return;
+  if (bpMeasuring || S.standby) return;
   const finish = () => {
     bpMeasuring = false;
     S.bpTime = clock(); D.bpTime = S.bpTime;
@@ -533,6 +541,11 @@ let activeAlarm = null;
 let alarmParams = new Set();
 let silencedUntil = 0;
 function evaluateAlarms() {
+  if (S.standby) {
+    alarmParams = new Set(); activeAlarm = null; $('banner').hidden = true;
+    ['hrNum', 'spNum', 'bpNum', 'rrNum', 'tNum', 'co2Num'].forEach((id) => $(id).classList.remove('blink'));
+    return;
+  }
   const L = S.lim; const list = [];
   const hr = disp.hr, r = S.rhythm;
   alarmParams = new Set();
@@ -633,7 +646,7 @@ function beepPitch() {
 }
 function pulseSoundTick() {
   // beep on every detected QRS so the rate follows HR
-  if (!S.sndPulse || S.rhythm === 'vf' || S.rhythm === 'asys') { lastBeatSoundT = simT; return; }
+  if (S.standby || !S.sndPulse || S.rhythm === 'vf' || S.rhythm === 'asys') { lastBeatSoundT = simT; return; }
   for (const b of beats) {
     if (b.t > lastBeatSoundT && b.t <= simT) { tone(beepPitch(), ENV_QRS); lastBeatSoundT = b.t; }
   }
@@ -670,7 +683,9 @@ function setPending(p) {
   b.disabled = !p; b.classList.toggle('pending', p);
   b.textContent = p ? 'Apply changes' : (live ? 'Live' : 'No changes');
 }
-function changed() { if (live) commit(false); else setPending(true); updateQuickDim(); }
+function changed() {
+  if (live) commit(false); else setPending(true); updateQuickDim();
+}
 
 function numRow(label, key, min, max, step, color) {
   const v = get(key);
@@ -728,7 +743,9 @@ function stepPayload(st) { return { id: st.id, name: st.name, s: st.s }; }
 function pushSteps() { if (MODE === 'controller') REMOTE.send({ t: 'steps', steps: steps.map(stepPayload) }); }
 function goStep(st) {
   const keep = { transition: S.transition, sndAlarm: S.sndAlarm, sndPulse: S.sndPulse, pitchSpO2: S.pitchSpO2, volume: S.volume };
+  const wasStandby = D.standby;
   D = Object.assign(sanitize(st.s), keep);
+  D.standby = wasStandby;
   activeStep = st.id;
   commit(false);
   refreshPanel(true);
@@ -826,8 +843,12 @@ pBody.addEventListener('pointerdown', (e) => {
 ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => pBody.addEventListener(ev, stopHold));
 window.addEventListener('blur', stopHold);
 
+function standbyBar() {
+  return `<div class="standby-bar" ${D.standby ? '' : 'hidden'}><div><strong>Monitor on standby</strong><span>Nothing is running yet. Set up your numbers, then tap Start.</span></div><button type="button" class="btn primary sm" data-start>Start</button></div>`;
+}
 function renderPanel() {
   pBody.innerHTML = [
+    MODE === 'controller' ? standbyBar() : '',
     MODE === 'controller' ? quickSection() : '',
     MODE === 'controller' ? stepsSection() : '',
     sec('Scenario', '#8fa39a', `
@@ -938,7 +959,7 @@ pBody.addEventListener('click', (e) => {
   if (e.target.id === 'saveStep') { saveStep(); return; }
   const c = e.target.closest('.chip');
   if (c && c.dataset.preset) {
-    D = withPreset(c.dataset.preset);
+    const wasSb = D.standby; D = withPreset(c.dataset.preset); D.standby = wasSb;
     D.sndAlarm = S.sndAlarm; D.sndPulse = S.sndPulse; D.pitchSpO2 = S.pitchSpO2; D.volume = S.volume; D.transition = S.transition;
     const openIdx = [...pBody.querySelectorAll('details')].map((d) => d.open);
     renderPanel();
@@ -947,6 +968,7 @@ pBody.addEventListener('click', (e) => {
   }
   if (c) { const box = c.parentElement; const key = box.dataset.chips; set(key, c.dataset.v); refreshChips(key); changed(); return; }
   if (e.target.closest('[data-bpnow]') || e.target.id === 'bpNow') { if (!live) commit(false); measureBP(); if (MODE === 'controller') REMOTE.send({ t: 'cmd', c: 'nibp' }); }
+  if (e.target.closest('[data-start]')) { D.standby = false; commit(true); refreshPanel(true); return; }
   if (e.target.id === 'silence') silence();
 });
 

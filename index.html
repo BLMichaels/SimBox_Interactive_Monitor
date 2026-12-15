@@ -30,6 +30,7 @@
       <button class="role" id="asMonitor" type="button"><strong>Open as monitor</strong><span>For the room screen learners see</span></button>
       <button class="role" id="asController" type="button"><strong>Open as controller</strong><span>For your tablet, phone or laptop</span></button>
     </div>
+    <div class="l-qr"><div class="l-qr-code" id="landQr" aria-label="QR code for the controller"></div><p>Scan with a phone camera to open the controller for this room.</p></div>
     <button class="btn l-share" id="landShare" type="button">Send the controller to a phone</button>
     <ol class="l-steps">
       <li>On your phone, tablet or computer, choose Open as controller, or tap Send the controller to a phone.</li>
@@ -153,7 +154,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.min.js" crossorigin="anonymous"></script>
 <script>
-  (function () { var q = document.createElement('script'); q.src = 'qrcode.js?v=' + window.__V; document.body.appendChild(q); })();
+  (function () { var q = document.createElement('script'); q.src = 'qrcode.js?v=' + window.__V; q.onload = function () { if (window.__qrReady) window.__qrReady(); }; document.body.appendChild(q); })();
   (function () { var s = document.createElement('script'); s.src = 'remote.js?v=' + window.__V; document.body.appendChild(s); })();
 </script>
 </body>
