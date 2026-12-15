@@ -164,7 +164,7 @@ function invalid(person) {
   if (!EMAIL_RE.test(person.email) || person.email.length > 64) return 'Enter an email of 64 characters or fewer.';
   if (person.city.length < 2) return 'Enter the city.';
   if (!person.region) return 'Choose a state.';
-  if (person.organization.length < 2) return 'Enter the organization.';
+  if (person.organization.length < 2) return 'Enter the hospital, agency, or institution.';
   if (!Number.isInteger(person.participants) || person.participants < 1 || person.participants > 500) return 'Enter the number of participants, from 1 to 500.';
   if (!ROOM_RE.test(person.code)) return 'Use a session code of 6 to 8 letters or numbers.';
   return '';
