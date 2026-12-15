@@ -154,14 +154,12 @@ function formPerson() {
     code: clean($('sessionCode').value),
     clientId: clientId(),
     role: 'facilitator',
-    name: clip($('gateName').value, 64),
     email: clip($('gateEmail').value, 64).toLowerCase(),
     participants: Math.round(Number($('gateCount').value)),
     at: new Date().toISOString(),
   };
 }
 function invalid(person) {
-  if (person.name.length < 2) return 'Enter your full name.';
   if (!EMAIL_RE.test(person.email) || person.email.length > 64) return 'Enter an email of 64 characters or fewer.';
   if (!Number.isInteger(person.participants) || person.participants < 0 || person.participants > 25) return 'Choose the number of Participants.';
   if (!ROOM_RE.test(person.code)) return 'Use a session code of 6 to 8 letters or numbers.';
@@ -169,7 +167,6 @@ function invalid(person) {
 }
 function prefill(saved) {
   if (!saved || saved.joined) return;
-  if (saved.name) $('gateName').value = saved.name;
   if (saved.email) $('gateEmail').value = saved.email;
   if (saved.participants >= 0 && saved.participants <= 25) $('gateCount').value = String(saved.participants);
 }
@@ -195,7 +192,6 @@ async function submit(ev) {
     kind: 'roster',
     action: 'registered',
     personRole: person.role,
-    personName: person.name,
     personEmail: person.email,
     participantCount: person.participants,
   };
