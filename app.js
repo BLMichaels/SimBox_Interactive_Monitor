@@ -447,9 +447,24 @@ function prefillCO2() {
 const disp = { hr: 0, spo2: 0, rr: 0, temp: 0, etco2: 0, imco2: 0 };
 let lastNumUpdate = { hr: 0, spo2: 0, rr: 0, co2: 0 };
 function fmtTemp(f) { return S.tUnit === 'C' ? ((f - 32) * 5 / 9).toFixed(1) : f.toFixed(1); }
+// Horizontal squeeze so a value stays in its column and does not cover the waveform or the alarm limits.
+function putNum(id, text, sx) {
+  const el = $(id);
+  el.textContent = text;
+  el.style.setProperty('--sx', sx);
+}
+function numSx(text, wide, narrow, digits) {
+  const t = String(text);
+  return t.replace(/\s/g, '').length >= digits ? narrow : wide;
+}
 function updateNumerics(force) {
   if (S.standby) {
-    ['hrNum', 'spNum', 'rrNum', 'co2Num', 'imNum', 'tNum'].forEach((id) => { $(id).textContent = '--'; $(id).style.setProperty('--sx', '0.92'); });
+    putNum('hrNum', '--', '0.92');
+    putNum('spNum', '--', '0.92');
+    putNum('rrNum', '--', '0.91');
+    putNum('co2Num', '--', '0.88');
+    putNum('imNum', '--', '0.91');
+    putNum('tNum', '--', '0.9');
     return;
   }
   const t = now();
@@ -459,22 +474,24 @@ function updateNumerics(force) {
     let h = cur('hr');
     if (v && S.rhythm !== 'vf' && S.rhythm !== 'asys') h += (S.rhythm === 'afib' ? rnd(-4, 4) : (Math.random() < 0.35 ? (Math.random() < 0.5 ? -1 : 1) : 0));
     disp.hr = Math.round(h);
-    $('hrNum').textContent = S.rhythm === 'asys' ? '0' : S.rhythm === 'vf' ? '-?-' : String(disp.hr);
+    const hrText = S.rhythm === 'asys' ? '0' : S.rhythm === 'vf' ? '-?-' : String(disp.hr);
+    putNum('hrNum', hrText, numSx(hrText, '0.92', '0.62', 3));
   }
   if (force || t - lastNumUpdate.spo2 > 2) {
     lastNumUpdate.spo2 = t;
     let s = cur('spo2');
     if (v && Math.random() < 0.25) s += Math.random() < 0.5 ? -1 : 1;
     disp.spo2 = clamp(Math.round(s), 0, 100);
-    $('spNum').textContent = perfusing() ? String(disp.spo2) : '-?-';
-    $('spNum').style.setProperty('--sx', String(disp.spo2).length >= 3 && perfusing() ? '0.66' : '0.92'); // 100 is narrowed so it clears the limits, like HR
+    const spText = perfusing() ? String(disp.spo2) : '-?-';
+    putNum('spNum', spText, numSx(spText, '0.92', '0.62', 3));
   }
   if (force || t - lastNumUpdate.rr > 3) {
     lastNumUpdate.rr = t;
     let r = cur('rr');
     if (v && Math.random() < 0.3) r += Math.random() < 0.5 ? -1 : 1;
     disp.rr = Math.max(0, Math.round(r));
-    $('rrNum').textContent = String(disp.rr);
+    const rrText = String(disp.rr);
+    putNum('rrNum', rrText, numSx(rrText, '0.91', '0.62', 3));
   }
   if (force || t - lastNumUpdate.co2 > 2.5) {
     lastNumUpdate.co2 = t;
@@ -482,12 +499,13 @@ function updateNumerics(force) {
     if (v && Math.random() < 0.35) e += Math.random() < 0.5 ? -1 : 1;
     disp.etco2 = cur('rr') < 1 ? 0 : Math.max(0, Math.round(e));
     disp.imco2 = Math.max(0, Math.round(cur('imco2')));
-    $('co2Num').textContent = String(disp.etco2);
-    $('co2Num').style.setProperty('--sx', String(disp.etco2).length >= 3 ? '0.6' : '0.88'); // 3 digits narrowed so it clears the 65/25 limits
-    $('imNum').textContent = String(disp.imco2);
+    const co2Text = String(disp.etco2);
+    putNum('co2Num', co2Text, numSx(co2Text, '0.88', '0.58', 3));
+    putNum('imNum', String(disp.imco2), '0.91');
   }
   disp.temp = cur('temp');
-  $('tNum').textContent = fmtTemp(disp.temp);
+  const tempText = fmtTemp(disp.temp);
+  putNum('tNum', tempText, numSx(tempText, '0.9', '0.56', 4));
 }
 
 function applyStatic() {
