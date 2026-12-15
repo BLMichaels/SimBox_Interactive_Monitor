@@ -131,11 +131,24 @@ const stage = $('stage');
 let scale = 1;
 const co2 = (() => { const cv = $('co2Cv'); return { cv, ctx: cv.getContext('2d'), x: +cv.dataset.x, y: +cv.dataset.y, w: +cv.dataset.w, h: +cv.dataset.h }; })();
 const waves = [$('ecgCv'), $('plCv')].map((cv) => ({ cv, ctx: cv.getContext('2d'), x: +cv.dataset.x, y: +cv.dataset.y, w: +cv.dataset.w, h: +cv.dataset.h }));
+function frameBox() {
+  const vp = $('viewport');
+  const rect = vp.getBoundingClientRect();
+  // clientWidth ignores a scrollbar and any 1918px stage that spilled past the frame
+  const vw = Math.min(rect.width || 0, vp.clientWidth || rect.width || 0, document.documentElement.clientWidth || rect.width || 0);
+  const vh = Math.min(rect.height || 0, vp.clientHeight || rect.height || 0);
+  return { vw, vh };
+}
 function fit() {
-  const box = MODE === 'controller' ? $('viewport').getBoundingClientRect() : { width: window.innerWidth, height: window.innerHeight };
-  const vw = box.width, vh = box.height;
-  scale = Math.min(vw / W, vh / H);
-  stage.style.transform = `translate(${(vw - W * scale) / 2}px, ${(vh - H * scale) / 2}px) scale(${scale})`;
+  const { vw, vh } = frameBox();
+  if (vw < 8 || vh < 8) return;
+  // Fit the whole monitor inside the frame. A 1px inset keeps the left edge from clipping.
+  const pad = 1;
+  scale = Math.min((vw - pad * 2) / W, (vh - pad * 2) / H);
+  if (!isFinite(scale) || scale <= 0) return;
+  const x = Math.max(0, (vw - W * scale) / 2);
+  const y = Math.max(0, (vh - H * scale) / 2);
+  stage.style.transform = `translate(${x}px, ${y}px) scale(${scale})`;
   const dpr = window.devicePixelRatio || 1;
   const k = scale * dpr;
   [...waves, co2].forEach((wv) => {
@@ -150,6 +163,8 @@ function fit() {
   prefillCO2();
 }
 window.addEventListener('resize', fit);
+if (window.visualViewport) window.visualViewport.addEventListener('resize', fit);
+if (window.ResizeObserver) new ResizeObserver(() => fit()).observe($('viewport'));
 
 /* ---------------- Physiology signal model ---------------- */
 let simT = 0;            // simulated seconds
