@@ -225,6 +225,8 @@ body:not(.monitor):not(.controller) .gear { display: none; }
 
 /* start screen accents in blue */
 .landing .btn:hover, .landing input:focus { border-color: #2b8cff; outline-color: #2b8cff; }
+#gateSubmit { background: #2a78d4; border-color: #2a78d4; color: #fff; }
+#gateSubmit:hover { background: #2268b8; border-color: #2268b8; }
 
 /* Apply changes button in blue */
 #applyBtn { background: #1f5fb8; border-color: #2b8cff; color: #fff; }

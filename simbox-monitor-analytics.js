@@ -262,12 +262,25 @@ function enter(code, role) {
   }
 }
 
+function goFullscreen() {
+  const el = document.documentElement;
+  if (document.fullscreenElement || document.webkitFullscreenElement) return;
+  const req = el.requestFullscreen || el.webkitRequestFullscreen || el.webkitRequestFullScreen;
+  if (!req) return;
+  try {
+    const pending = req.call(el);
+    if (pending && typeof pending.catch === 'function') pending.catch(() => {});
+  } catch (e) {}
+}
+
 async function submit(ev) {
   ev.preventDefault();
   const err = $('gateErr');
   const person = formPerson();
   const problem = invalid(person);
   if (problem) { err.textContent = problem; return; }
+  // Fullscreen has to start in this click, before the recording request.
+  goFullscreen();
   clearTimeout(detailsTimer);
   const btn = $('gateSubmit');
   btn.disabled = true;
