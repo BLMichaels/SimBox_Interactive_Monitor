@@ -30,9 +30,13 @@ function clientId() {
   return Array.from(a, (n) => n.toString(36)).join('').slice(0, 10);
 }
 function deviceType() {
-  const w = Math.min(window.screen.width || 0, window.screen.height || 0);
-  if (w && w < 700) return 'mobile';
-  if (w && w < 1100) return 'tablet';
+  const mq = (q) => window.matchMedia && window.matchMedia(q).matches;
+  // A mouse or trackpad is a computer. A 1080-tall screen must not be called a tablet.
+  const computer = mq('(any-pointer: fine)') || mq('(pointer: fine)') || mq('(any-hover: hover)') || mq('(hover: hover)');
+  if (computer) return 'desktop';
+  const shortSide = Math.min(window.screen.width || 0, window.screen.height || 0);
+  if (shortSide > 0 && shortSide < 700) return 'mobile';
+  if (mq('(pointer: coarse)') || mq('(hover: none)')) return 'tablet';
   return 'desktop';
 }
 function delivery() {
