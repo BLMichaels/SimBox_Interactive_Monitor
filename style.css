@@ -227,6 +227,11 @@ body:not(.monitor):not(.controller) .gear { display: none; }
 .landing .btn:hover, .landing input:focus { border-color: #2b8cff; outline-color: #2b8cff; }
 #gateSubmit { background: #2a78d4; border-color: #2a78d4; color: #fff; }
 #gateSubmit:hover { background: #2268b8; border-color: #2268b8; }
+/* A cached copy of this page still draws the session code. Keep it off the facilitator form. */
+#gate #sessionCode,
+#newSession,
+#gate label:has(#sessionCode),
+#gateForm > .hint { display: none !important; }
 
 /* Apply changes button in blue */
 #applyBtn { background: #1f5fb8; border-color: #2b8cff; color: #fff; }
