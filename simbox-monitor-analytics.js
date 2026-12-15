@@ -8,6 +8,7 @@ const STORE = 'simbox-monitor-roster';
 const ALPH = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const ROOM_RE = /^[A-Z0-9]{6,8}$/;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const ORG_TYPES = ['hospital', 'academic', 'ems', 'urgent_care', 'other', 'unaffiliated'];
 
 const $ = (id) => document.getElementById(id);
 const clean = (v) => String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
@@ -145,42 +146,72 @@ function leave() {
 
 window.SimBoxMonitorAnalytics = { note, opened };
 
+function syncOrgFields() {
+  const type = $('gateOrgType').value;
+  const unaffiliated = type === 'unaffiliated';
+  $('gateOrgWrap').hidden = unaffiliated;
+  $('gateOrg').required = !unaffiliated;
+  const labels = {
+    hospital: 'Hospital name',
+    academic: 'Institution name',
+    ems: 'Agency name',
+    urgent_care: 'Urgent care name',
+    other: 'Organization name',
+  };
+  $('gateOrgLabel').textContent = labels[type] || 'Organization name';
+}
 function formPerson() {
-  const role = (new FormData($('gateForm')).get('personRole') || '').toString();
+  const orgType = $('gateOrgType').value;
+  const orgName = orgType === 'unaffiliated' ? 'Unaffiliated' : clip($('gateOrg').value, 64);
   return {
     code: clean($('sessionCode').value),
     clientId: clientId(),
-    role: role === 'participant' ? 'participant' : 'facilitator',
+    role: 'facilitator',
     name: clip($('gateName').value, 64),
     email: clip($('gateEmail').value, 64).toLowerCase(),
     city: clip($('gateCity').value, 64),
     region: clip($('gateState').value, 8),
-    hospital: clip($('gateHospital').value, 64),
+    orgType,
+    organization: orgName,
     participants: Math.round(Number($('gateCount').value)),
     at: new Date().toISOString(),
   };
 }
 function invalid(person) {
-  if (person.role !== 'facilitator' && person.role !== 'participant') return 'Choose facilitator or participant.';
   if (person.name.length < 2) return 'Enter your full name.';
   if (!EMAIL_RE.test(person.email) || person.email.length > 64) return 'Enter an email of 64 characters or fewer.';
   if (person.city.length < 2) return 'Enter the city.';
   if (!person.region) return 'Choose a state.';
-  if (person.hospital.length < 2) return 'Enter the hospital.';
+  if (!ORG_TYPES.includes(person.orgType)) return 'Choose an organization type.';
+  if (person.orgType !== 'unaffiliated' && person.organization.length < 2) return 'Enter the organization name.';
   if (!Number.isInteger(person.participants) || person.participants < 1 || person.participants > 500) return 'Enter the number of participants, from 1 to 500.';
   if (!ROOM_RE.test(person.code)) return 'Use a session code of 6 to 8 letters or numbers.';
   return '';
 }
 function prefill(saved) {
-  if (!saved) return;
+  if (!saved || saved.joined) return;
   if (saved.name) $('gateName').value = saved.name;
   if (saved.email) $('gateEmail').value = saved.email;
   if (saved.city) $('gateCity').value = saved.city;
   if (saved.region) $('gateState').value = saved.region;
-  if (saved.hospital) $('gateHospital').value = saved.hospital;
+  if (saved.orgType) $('gateOrgType').value = saved.orgType;
+  if (saved.organization && saved.organization !== 'Unaffiliated') $('gateOrg').value = saved.organization;
+  else if (saved.hospital) $('gateOrg').value = saved.hospital;
   if (saved.participants) $('gateCount').value = String(saved.participants);
-  const radio = $('gateForm').querySelector(`input[name="personRole"][value="${saved.role}"]`);
-  if (radio) radio.checked = true;
+  syncOrgFields();
+}
+function joinStore(code) {
+  const existing = readStore();
+  if (existing && existing.code === code && existing.clientId && !existing.joined) return existing;
+  const person = {
+    code,
+    clientId: (existing && existing.code === code && existing.clientId) ? existing.clientId : clientId(),
+    role: 'facilitator',
+    joined: true,
+    at: new Date().toISOString(),
+  };
+  writeStore(person);
+  return person;
 }
 function enter(code, role) {
   $('gate').hidden = true;
@@ -208,7 +239,8 @@ async function submit(ev) {
     personEmail: person.email,
     personCity: person.city,
     personRegion: person.region,
-    personHospital: person.hospital,
+    personOrgType: person.orgType,
+    personOrganization: person.organization,
     participantCount: person.participants,
   };
   try {
@@ -245,18 +277,44 @@ function boot() {
     if (p != null) el.setSelectionRange(p, p);
   });
   $('gateForm').addEventListener('submit', submit);
+  $('gateOrgType').addEventListener('change', syncOrgFields);
+  $('showJoin').addEventListener('click', () => {
+    $('gateForm').hidden = true;
+    $('joinForm').hidden = false;
+    $('joinCode').value = clean($('sessionCode').value);
+    $('joinErr').textContent = '';
+    $('joinCode').focus();
+  });
+  $('backToSetup').addEventListener('click', () => {
+    $('joinForm').hidden = true;
+    $('gateForm').hidden = false;
+  });
+  $('joinCode').addEventListener('input', () => {
+    const el = $('joinCode');
+    const p = el.selectionStart;
+    el.value = clean(el.value);
+    if (p != null) el.setSelectionRange(p, p);
+  });
+  $('joinForm').addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    const code = clean($('joinCode').value);
+    if (!ROOM_RE.test(code)) { $('joinErr').textContent = 'Use a session code of 6 to 8 letters or numbers.'; return; }
+    joinStore(code);
+    const role = urlRole === 'monitor' || urlRole === 'controller' ? urlRole : '';
+    enter(code, role);
+  });
   window.addEventListener('pagehide', leave);
-  if (saved && saved.code && ROOM_RE.test(saved.code) && (!urlRoom || urlRoom === saved.code)) {
-    enter(saved.code, urlRole === 'monitor' || urlRole === 'controller' ? urlRole : '');
+  const pendingRole = urlRole === 'monitor' || urlRole === 'controller' ? urlRole : '';
+  if (urlRoom && ROOM_RE.test(urlRoom)) {
+    if (!(saved && saved.code === urlRoom && saved.clientId && !saved.joined)) joinStore(urlRoom);
+    enter(urlRoom, pendingRole);
     return;
   }
-  if (urlRoom && ROOM_RE.test(urlRoom)) {
-    $('sessionCode').value = urlRoom;
-    $('sessionCode').readOnly = true;
-    $('newSession').hidden = true;
-  } else {
-    $('sessionCode').value = newCode();
+  if (saved && saved.code && ROOM_RE.test(saved.code)) {
+    enter(saved.code, pendingRole);
+    return;
   }
+  $('sessionCode').value = newCode();
   prefill(saved);
 }
 
