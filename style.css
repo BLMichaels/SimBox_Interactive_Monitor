@@ -129,7 +129,7 @@ kbd { font-family: inherit; font-size: 11px; background: #1b2320; border: 1px so
 /* ---------------- Remote: landing ---------------- */
 [hidden] { display: none !important; }
 html.simbox-direct #gate { display: none !important; }
-.landing { position: fixed; inset: 0; overflow-y: auto; display: grid; grid-template-rows: auto 1fr auto; place-items: center; padding: 24px; background: radial-gradient(1200px 600px at 50% -10%, #0f1a30 0%, #000 60%); }
+.landing { position: fixed; inset: 0; overflow-x: hidden; overflow-y: auto; -webkit-overflow-scrolling: touch; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 8px; padding: 24px 16px 32px; background: radial-gradient(1200px 600px at 50% -10%, #0f1a30 0%, #000 60%); }
 .l-card { width: min(560px, 100%); background: #0b0f0e; border: 1px solid #1f2925; border-radius: 16px; padding: 28px; display: grid; gap: 20px; box-shadow: 0 30px 80px rgba(0,0,0,.6); }
 .l-wide { width: min(680px, 100%); gap: 14px; }
 .l-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
@@ -154,7 +154,12 @@ label.role > span { display: grid; gap: 4px; }
 #asController { border-color: #1f5fb8; }
 .l-steps { margin: 0; padding-left: 20px; color: #93a59d; font-size: 13px; line-height: 1.6; }
 .l-err { margin: -8px 0 0; color: #ff8a95; font-size: 13px; min-height: 1em; }
-@media (max-width: 520px) { .l-roles, fieldset.l-roles, .l-grid { grid-template-columns: 1fr; } .l-card { padding: 20px; } }
+@media (max-width: 520px), (max-height: 760px) {
+  .l-roles, fieldset.l-roles, .l-grid { grid-template-columns: 1fr; }
+  .l-card { padding: 20px; }
+  .landing { justify-content: flex-start; padding-top: 12px; }
+  .l-logo { margin-top: 4px; margin-bottom: 8px; }
+}
 
 /* ---------------- Remote: monitor chip ---------------- */
 .mon-chip { position: fixed; left: 14px; bottom: 14px; z-index: 20; display: flex; align-items: center; gap: 8px; padding: 7px 12px; border-radius: 999px; background: rgba(18,24,22,.85); border: 1px solid #2b3632; color: #b9c8c1; font-size: 12px; transition: opacity .4s; }
@@ -175,8 +180,9 @@ body.controller .ctl-bar { position: fixed; top: 0; left: 0; right: 0; height: 5
 body.controller #viewport { position: fixed; top: 64px; left: 12px; right: 404px; bottom: auto; aspect-ratio: 1918 / 934; max-height: calc(100vh - 76px); border-radius: 10px; overflow: hidden; border: 1px solid #1f2925; }
 body.controller .panel { top: 52px; width: 392px; box-shadow: none; }
 @media (max-width: 860px) {
-  body.controller #viewport { position: relative; top: auto; left: auto; right: auto; margin: 64px 10px 0; max-height: none; }
-  body.controller .panel { position: relative; top: auto; width: auto; margin: 12px 0 0; border-left: 0; border-top: 1px solid #26302c; min-height: 60vh; }
+  body.controller { position: fixed; inset: 0; height: auto; overflow: auto; -webkit-overflow-scrolling: touch; }
+  body.controller #viewport { position: relative; top: auto; left: auto; right: auto; width: auto; max-width: calc(100% - 20px); margin: 64px 10px 0; max-height: 46vh; }
+  body.controller .panel { position: relative; top: auto; width: auto; margin: 12px 0 24px; border-left: 0; border-top: 1px solid #26302c; min-height: 0; }
   body.controller .p-body { overflow: visible; }
   body.controller .p-foot { position: sticky; bottom: 0; background: #0d1110; }
 }
@@ -221,7 +227,7 @@ body:not(.monitor):not(.controller) .gear { display: none; }
 .l-logo { width: min(340px, 80%); height: auto; margin-top: 28px; margin-bottom: 16px; }
 
 /* SimBox babies branding on the start screen */
-.l-babies { width: 110px; height: auto; align-self: end; justify-self: center; margin-top: 8px; opacity: .95; }
+.l-babies { width: 110px; height: auto; align-self: center; margin-top: 8px; opacity: .95; }
 
 /* start screen accents in blue */
 .landing .btn:hover, .landing input:focus { border-color: #2b8cff; outline-color: #2b8cff; }

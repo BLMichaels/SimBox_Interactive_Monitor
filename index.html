@@ -27,7 +27,7 @@
   <form id="gateForm" class="l-card l-wide">
     <div class="l-brand">
       <svg viewBox="0 0 48 48" width="44" height="44" aria-hidden="true"><rect x="2" y="6" width="44" height="30" rx="5" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M8 23h8l3-8 5 14 3-6h13" fill="none" stroke="#2b8cff" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><path d="M18 42h12M24 36v6" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>
-      <div><h1>Facilitator details</h1><p>Record this once before you run the simulation. On the next screen, show participants the QR code. That opens their monitor. They do not use this page.</p></div>
+      <div><h1>Facilitator details</h1><p>Record this once before you run the simulation. On the next screen, the QR code opens the controller.</p></div>
     </div>
     <div class="l-grid">
       <label class="l-field"><span>Email</span><input type="email" id="gateEmail" name="email" autocomplete="email" maxlength="64" required></label>
@@ -59,16 +59,16 @@
     <label class="l-field"><span>Session code</span>
       <div class="l-code"><input type="text" id="roomInput" maxlength="8" autocomplete="off" spellcheck="false" aria-label="Session code" readonly><button class="btn" id="newCode" type="button" hidden>New code</button></div>
     </label>
-    <p class="hint">Show the QR code below to the participants. Scanning it opens the monitor.</p>
+    <p class="hint">Show the QR code below. Scanning it opens the controller.</p>
     <div class="l-roles">
       <button class="role" id="asMonitor" type="button"><strong>Open as monitor</strong><span>For the room screen learners see</span></button>
       <button class="role" id="asController" type="button"><strong>Open as controller</strong><span>For your tablet, phone or laptop</span></button>
     </div>
-    <div class="l-qr"><div class="l-qr-code" id="landQr" aria-label="QR code for the participant monitor"></div><p>Participants scan this to open the monitor. They do not come to this page.</p></div>
+    <div class="l-qr"><div class="l-qr-code" id="landQr" aria-label="QR code for the controller"></div><p>Scan with a phone camera to open the controller for this room.</p></div>
     <button class="btn l-share" id="landShare" type="button">Open the controller on your phone</button>
     <ol class="l-steps">
-      <li>Show this QR code to the participants so their monitor opens.</li>
-      <li>On your own phone, tablet, or computer, choose Open as controller.</li>
+      <li>Scan the QR code, or choose Open as controller, to run the monitor from a phone.</li>
+      <li>On the room screen learners see, choose Open as monitor.</li>
     </ol>
     <button class="btn" id="changeSession" type="button">Change session details</button>
     <p class="l-err" id="landErr" role="alert"></p>
