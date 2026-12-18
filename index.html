@@ -45,6 +45,7 @@
     </div>
     <input type="hidden" id="sessionCode" value="">
     <button class="btn primary" id="gateSubmit" type="submit">Continue</button>
+    <button class="btn phone-full" type="button" data-phone-full>Full screen</button>
     <p class="l-err" id="gateErr" role="alert"></p>
   </form>
   <img class="l-babies" src="simbox-babies.png" alt="SimBox" width="235" height="82">
@@ -70,6 +71,7 @@
       <li>Scan the QR code, or choose Open as controller, to run the monitor from a phone.</li>
       <li>On the room screen learners see, choose Open as monitor.</li>
     </ol>
+    <button class="btn phone-full" type="button" data-phone-full>Full screen</button>
     <button class="btn" id="changeSession" type="button">Change session details</button>
     <p class="l-err" id="landErr" role="alert"></p>
   </div>
@@ -82,10 +84,10 @@
     <span class="cb-title">Controller</span>
     <span class="cb-room">Session <b id="cbRoom"></b></span>
   </div>
-  <div class="cb-right"><button class="btn sm" id="ctlHome" type="button">Home</button><button class="btn sm" id="ctlShare" type="button">Share</button><div class="cb-status"><span class="dot" id="cbDot"></span><span id="cbText">Connecting</span></div></div>
+  <div class="cb-right"><button class="btn sm" id="ctlHome" type="button">Home</button><button class="btn sm" id="ctlShare" type="button">Share</button><button class="btn sm phone-full" type="button" data-phone-full>Full screen</button><div class="cb-status"><span class="dot" id="cbDot"></span><span id="cbText">Connecting</span></div></div>
 </header>
 
-<div id="monChip" class="mon-chip" hidden><span class="dot" id="mcDot"></span><span id="mcText">Connecting</span><button class="mc-home" id="monHome" type="button">Home</button></div>
+<div id="monChip" class="mon-chip" hidden><span class="dot" id="mcDot"></span><span id="mcText">Connecting</span><button class="mc-home" id="monHome" type="button">Home</button><button class="mc-home phone-full" type="button" data-phone-full>Full screen</button></div>
 
 <div id="viewport" hidden>
   <div id="stage" aria-label="Simulated patient monitor display">

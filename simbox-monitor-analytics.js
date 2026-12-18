@@ -19,10 +19,52 @@ function newCode() {
   return Array.from(a, (n) => ALPH[n % ALPH.length]).join('');
 }
 function readStore() {
-  try { return JSON.parse(sessionStorage.getItem(STORE) || 'null'); } catch (e) { return null; }
+  try {
+    const session = JSON.parse(sessionStorage.getItem(STORE) || 'null');
+    if (session && session.code) return session;
+  } catch (e) {}
+  try {
+    const local = JSON.parse(localStorage.getItem(STORE) || 'null');
+    if (!local || !local.code) return null;
+    const at = Date.parse(local.at || '');
+    if (!Number.isFinite(at) || Date.now() - at > 12 * 60 * 60 * 1000) return null;
+    sessionStorage.setItem(STORE, JSON.stringify(local));
+    return local;
+  } catch (e) { return null; }
 }
 function writeStore(row) {
-  sessionStorage.setItem(STORE, JSON.stringify(row));
+  const raw = JSON.stringify(row);
+  sessionStorage.setItem(STORE, raw);
+  try { localStorage.setItem(STORE, raw); } catch (e) {}
+}
+function clearStore() {
+  sessionStorage.removeItem(STORE);
+  try { localStorage.removeItem(STORE); } catch (e) {}
+}
+function rememberScreen(screen) {
+  const saved = readStore();
+  if (!saved || !saved.code) return;
+  saved.screen = screen || 'landing';
+  writeStore(saved);
+}
+function announceUrl() {
+  try {
+    if (window.parent && window.parent !== window) {
+      window.parent.postMessage({ type: 'simbox-monitor-url', href: location.href }, '*');
+    }
+  } catch (e) {}
+}
+function phoneScreen() {
+  const shortSide = Math.min(window.screen.width || 0, window.screen.height || 0);
+  return shortSide > 0 && shortSide < 700;
+}
+function openCurrentScreen() {
+  const embedded = window.self !== window.top;
+  if (embedded && phoneScreen()) {
+    window.open(location.href, '_blank', 'noopener');
+    return;
+  }
+  goFullscreen();
 }
 function clientId() {
   const a = new Uint32Array(2);
@@ -235,7 +277,7 @@ function leave() {
   postEvent(body).catch(() => {});
 }
 
-window.SimBoxMonitorAnalytics = { note, opened };
+window.SimBoxMonitorAnalytics = { note, opened, rememberScreen, announceUrl, openCurrentScreen, clearStore };
 
 function formPerson() {
   return {
@@ -266,8 +308,11 @@ function enter(code, role) {
   if (role === 'monitor' || role === 'controller') room.open(role);
   else {
     $('landing').hidden = false;
+    rememberScreen('landing');
+    try { history.replaceState(null, '', `${location.pathname}?room=${code}`); } catch (e) {}
     postReach(code, 'main_screen', false);
   }
+  announceUrl();
 }
 
 function goFullscreen() {
@@ -307,7 +352,7 @@ async function submit(ev) {
     const role = params.get('role');
     enter(person.code, role === 'monitor' || role === 'controller' ? role : '');
   } catch (e) {
-    sessionStorage.removeItem(STORE);
+    clearStore();
     err.textContent = 'Could not record this session. Check the connection and try again.';
     btn.disabled = false;
     scheduleDetails();
@@ -321,11 +366,15 @@ function boot() {
   const saved = readStore();
   const change = $('changeSession');
   if (change) change.addEventListener('click', () => {
-    sessionStorage.removeItem(STORE);
+    clearStore();
     location.href = location.pathname;
+  });
+  document.querySelectorAll('[data-phone-full]').forEach((btn) => {
+    btn.addEventListener('click', openCurrentScreen);
   });
   $('gateForm').addEventListener('submit', submit);
   window.addEventListener('pagehide', leave);
+  announceUrl();
   const pendingRole = urlRole === 'monitor' || urlRole === 'controller' ? urlRole : '';
   // A QR code or controller link already names the room and the screen. Open it.
   // A visit with no role is the facilitator, even if a room code is in the address.
@@ -333,8 +382,9 @@ function boot() {
     enter(urlRoom, pendingRole);
     return;
   }
-  if (saved && saved.code && !saved.joined && ROOM_RE.test(saved.code)) {
-    enter(saved.code, '');
+  if (saved && saved.code && !saved.joined && ROOM_RE.test(saved.code) && (!urlRoom || urlRoom === saved.code)) {
+    const screen = saved.screen === 'monitor' || saved.screen === 'controller' ? saved.screen : '';
+    enter(saved.code, screen);
     return;
   }
   $('sessionCode').value = newCode();

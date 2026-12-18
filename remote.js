@@ -65,8 +65,7 @@ function fitLanding() {
     land.style.zoom = '1';
     const needed = land.scrollHeight;
     const avail = land.clientHeight;
-    const wide = window.innerWidth > 520;
-    const scale = wide && needed > avail + 2 ? Math.max(0.72, Math.min(1, avail / needed)) : 1;
+    const scale = needed > avail + 2 ? Math.max(window.innerWidth > 520 ? 0.72 : 0.7, Math.min(1, avail / needed)) : 1;
     land.style.zoom = scale === 1 ? '' : String(Math.round(scale * 1000) / 1000);
   });
   fittingLanding = false;
@@ -79,7 +78,10 @@ new MutationObserver(fitLanding).observe(document.body, { attributes: true, subt
 fitLanding();
 $('landShare').addEventListener('click', () => openShare(clean(input.value)));
 $('ctlShare').addEventListener('click', () => openShare(room));
-function goHome() { location.href = location.pathname; }
+function goHome() {
+  if (window.SimBoxMonitorAnalytics && window.SimBoxMonitorAnalytics.rememberScreen) window.SimBoxMonitorAnalytics.rememberScreen('landing');
+  location.href = location.pathname;
+}
 $('ctlHome').addEventListener('click', goHome);
 $('monHome').addEventListener('click', goHome);
 $('shClose').addEventListener('click', closeShare);
@@ -258,8 +260,10 @@ setInterval(() => { if (joined) send({ t: 'ping' }); }, 20000);
 
 function start(r, code) {
   role = r; room = code;
+  if (window.SimBoxMonitorAnalytics && window.SimBoxMonitorAnalytics.rememberScreen) window.SimBoxMonitorAnalytics.rememberScreen(r);
   if (role === 'monitor') { try { window.__ac = new (window.AudioContext || window.webkitAudioContext)(); window.__ac.resume(); } catch (e) {} }
   try { history.replaceState(null, '', `${location.pathname}?room=${code}&role=${r}`); } catch (e) {}
+  if (window.SimBoxMonitorAnalytics && window.SimBoxMonitorAnalytics.announceUrl) window.SimBoxMonitorAnalytics.announceUrl();
   document.body.dataset.mode = role;
   document.body.dataset.room = room;
   document.body.classList.add(role);

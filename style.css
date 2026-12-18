@@ -154,9 +154,25 @@ label.role > span { display: grid; gap: 4px; }
 #asController { border-color: #1f5fb8; }
 .l-steps { margin: 0; padding-left: 20px; color: #93a59d; font-size: 13px; line-height: 1.6; }
 .l-err { margin: -8px 0 0; color: #ff8a95; font-size: 13px; min-height: 1em; }
+.phone-full { display: none; }
 @media (max-width: 520px) {
   .l-roles, fieldset.l-roles, .l-grid { grid-template-columns: 1fr; }
-  .l-card { padding: 20px; }
+  .l-card { padding: 14px; gap: 10px; }
+  .landing { justify-content: flex-start; gap: 6px; padding: max(10px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom)); }
+  .l-logo { width: min(210px, 62%); margin-top: 4px; margin-bottom: 4px; }
+  #gate .l-logo { margin-bottom: 8px; }
+  .l-brand { gap: 8px; }
+  .l-brand h1 { font-size: 17px; }
+  .l-brand p { font-size: 12.5px; }
+  .l-code input { font-size: 22px; letter-spacing: .18em; padding: 8px 10px; }
+  .role { padding: 10px 12px; }
+  .l-qr-code { width: 72px; height: 72px; }
+  .l-steps, .l-babies { display: none; }
+  .phone-full { display: inline-flex; justify-content: center; width: 100%; }
+  .cb-right .phone-full, .mon-chip .phone-full { width: auto; }
+}
+@media (max-width: 860px) {
+  .cb-right .phone-full, .mon-chip .phone-full { display: inline-flex; width: auto; }
 }
 @media (max-height: 900px) and (min-width: 521px) {
   .landing { justify-content: flex-start; gap: 6px; padding: 12px 16px 16px; }
@@ -188,10 +204,13 @@ body.controller #viewport { position: fixed; top: 64px; left: 12px; right: 404px
 body.controller .panel { top: 52px; width: 392px; box-shadow: none; }
 @media (max-width: 860px) {
   body.controller { position: fixed; inset: 0; height: auto; overflow: auto; -webkit-overflow-scrolling: touch; }
-  body.controller #viewport { position: relative; top: auto; left: auto; right: auto; width: auto; max-width: calc(100% - 20px); margin: 64px 10px 0; max-height: 46vh; }
+  body.controller .ctl-bar { height: auto; min-height: 52px; flex-wrap: wrap; align-items: center; padding: 8px 10px; row-gap: 6px; }
+  body.controller .cb-left, body.controller .cb-right { flex-wrap: wrap; }
+  body.controller .cb-title { white-space: nowrap; }
+  body.controller #viewport { position: relative; top: auto; left: auto; right: auto; width: auto; max-width: calc(100% - 20px); margin: 96px 10px 0; max-height: 34vh; }
   body.controller .panel { position: relative; top: auto; width: auto; margin: 12px 0 24px; border-left: 0; border-top: 1px solid #26302c; min-height: 0; }
-  body.controller .p-body { overflow: visible; }
-  body.controller .p-foot { position: sticky; bottom: 0; background: #0d1110; }
+  body.controller .p-body { overflow: visible; padding-bottom: 8px; }
+  body.controller .p-foot { position: static; background: #0d1110; padding-bottom: max(12px, env(safe-area-inset-bottom)); }
 }
 body:not(.monitor):not(.controller) .gear { display: none; }
 
