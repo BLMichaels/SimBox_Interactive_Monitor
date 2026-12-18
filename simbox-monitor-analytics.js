@@ -101,6 +101,8 @@ function saveResume() {
     screen,
     state: snap.state,
     steps: snap.steps,
+    client_id: saved.clientId || '',
+    started_at: saved.at || '',
   });
   try {
     fetch(RESUME_ENDPOINT, { method: 'POST', headers: { 'content-type': 'application/json' }, body, keepalive: true }).catch(() => {});
@@ -137,15 +139,29 @@ function phoneScreen() {
   const shortSide = Math.min(window.screen.width || 0, window.screen.height || 0);
   return shortSide > 0 && shortSide < 700;
 }
+let handingOff = false;
+function beginHandoff() {
+  handingOff = true;
+  saveResume();
+}
 function openCurrentScreen() {
   const embedded = window.self !== window.top;
   if (embedded && phoneScreen()) {
-    saveResume();
+    beginHandoff();
     window.open(handoffUrl(), '_blank', 'noopener');
     return;
   }
   goFullscreen();
 }
+window.addEventListener('message', (event) => {
+  if (event.source !== window.parent) return;
+  const data = event.data;
+  if (!data || data.type !== 'simbox-monitor-handoff') return;
+  beginHandoff();
+});
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) handingOff = false;
+});
 function clientId() {
   const a = new Uint32Array(2);
   crypto.getRandomValues(a);
@@ -462,7 +478,10 @@ async function boot() {
     btn.addEventListener('click', openCurrentScreen);
   });
   $('gateForm').addEventListener('submit', submit);
-  window.addEventListener('pagehide', () => { saveResume(); leave(); });
+  window.addEventListener('pagehide', () => {
+    saveResume();
+    if (!handingOff) leave();
+  });
   setInterval(() => { if (readStore()) saveResume(); }, 8000);
   announceUrl();
   if (RESUME_RE.test(resume)) {
@@ -470,13 +489,17 @@ async function boot() {
       const row = await loadResume(resume);
       if (row) {
         const screen = row.screen === 'monitor' || row.screen === 'controller' ? row.screen : '';
+        const started = Date.parse(row.started_at || '');
+        const keptClient = typeof row.client_id === 'string' && /^[A-Za-z0-9]{2,20}$/.test(row.client_id)
+          ? row.client_id
+          : ((saved && saved.clientId) || clientId());
         writeStore({
           code: row.room,
-          clientId: (saved && saved.clientId) || clientId(),
+          clientId: keptClient,
           role: 'facilitator',
           email: clip(row.email, 64).toLowerCase(),
           participants: Math.round(Number(row.participants)),
-          at: new Date().toISOString(),
+          at: Number.isFinite(started) ? new Date(started).toISOString() : new Date().toISOString(),
           screen: screen || 'landing',
           resume,
         });
