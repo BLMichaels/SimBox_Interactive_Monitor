@@ -262,7 +262,13 @@ function start(r, code) {
   role = r; room = code;
   if (window.SimBoxMonitorAnalytics && window.SimBoxMonitorAnalytics.rememberScreen) window.SimBoxMonitorAnalytics.rememberScreen(r);
   if (role === 'monitor') { try { window.__ac = new (window.AudioContext || window.webkitAudioContext)(); window.__ac.resume(); } catch (e) {} }
-  try { history.replaceState(null, '', `${location.pathname}?room=${code}&role=${r}`); } catch (e) {}
+  try {
+    const resume = new URLSearchParams(location.search).get('resume');
+    const query = resume
+      ? `?room=${code}&role=${r}&resume=${encodeURIComponent(resume)}`
+      : `?room=${code}&role=${r}`;
+    history.replaceState(null, '', `${location.pathname}${query}`);
+  } catch (e) {}
   if (window.SimBoxMonitorAnalytics && window.SimBoxMonitorAnalytics.announceUrl) window.SimBoxMonitorAnalytics.announceUrl();
   document.body.dataset.mode = role;
   document.body.dataset.room = room;

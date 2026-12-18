@@ -49,7 +49,7 @@ function rememberScreen(screen) {
   saved.screen = screen || 'landing';
   if (!RESUME_RE.test(saved.resume || '')) saved.resume = resumeToken();
   writeStore(saved);
-  scheduleResumeSave();
+  saveResume();
   announceUrl();
 }
 function resumeToken() {
@@ -88,8 +88,10 @@ function snapshotNow() {
 function saveResume() {
   const saved = readStore();
   if (!saved || !ROOM_RE.test(saved.code || '') || !saved.email || !RESUME_RE.test(saved.resume || '')) return;
-  const snap = snapshotNow();
+  const snap = pendingSnapshot || snapshotNow();
   const screen = saved.screen === 'monitor' || saved.screen === 'controller' ? saved.screen : 'landing';
+  // A controller or monitor save without vitals would wipe the session the phone is about to reopen.
+  if ((screen === 'monitor' || screen === 'controller') && !snap.state) return;
   const body = JSON.stringify({
     action: 'save',
     token: saved.resume,
@@ -115,15 +117,21 @@ function applyPendingSnapshot() {
   scheduleResumeSave();
 }
 async function loadResume(token) {
-  const res = await fetch(RESUME_ENDPOINT, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ action: 'load', token }),
-  });
-  if (!res.ok) return null;
-  const row = await res.json();
-  if (!row || !ROOM_RE.test(row.room || '')) return null;
-  return row;
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const res = await fetch(RESUME_ENDPOINT, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ action: 'load', token }),
+    });
+    if (res.ok) {
+      const row = await res.json();
+      if (row && ROOM_RE.test(row.room || '')) return row;
+      return null;
+    }
+    if (res.status !== 404) return null;
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  return null;
 }
 function phoneScreen() {
   const shortSide = Math.min(window.screen.width || 0, window.screen.height || 0);
@@ -382,7 +390,11 @@ function enter(code, role) {
   else {
     $('landing').hidden = false;
     rememberScreen('landing');
-    try { history.replaceState(null, '', `${location.pathname}?room=${code}`); } catch (e) {}
+    try {
+      const resume = new URLSearchParams(location.search).get('resume');
+      const query = resume ? `?room=${code}&resume=${encodeURIComponent(resume)}` : `?room=${code}`;
+      history.replaceState(null, '', `${location.pathname}${query}`);
+    } catch (e) {}
     postReach(code, 'main_screen', false);
   }
   announceUrl();
