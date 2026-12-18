@@ -58,6 +58,7 @@ function personMeta(person) {
 
 let seq = 0;
 let vitalTimer = null;
+let pendingVital = null;
 let detailsTimer = null;
 let lastVital = '';
 let exited = false;
@@ -171,9 +172,17 @@ function markUsed() {
   postReach(code, 'used', false);
 }
 
+function flushVital() {
+  if (!pendingVital) return;
+  const pending = pendingVital;
+  pendingVital = null;
+  clearTimeout(vitalTimer);
+  lastVital = pending.sig;
+  sendCheckpoint(pending.action, pending.extra);
+}
 function note(action, snap) {
   const extra = {};
-  const copy = ['rhythm', 'hr', 'spo2', 'sys', 'dia', 'rr', 'etco2', 'tempF', 'alarm', 'standby', 'stepName', 'stepAct', 'preset'];
+  const copy = ['rhythm', 'hr', 'spo2', 'sys', 'dia', 'rr', 'etco2', 'tempF', 'alarm', 'standby', 'stepName', 'stepAct', 'preset', 'control', 'direction', 'choice', 'liveOn'];
   copy.forEach((k) => {
     if (!snap || snap[k] === undefined || snap[k] === '') return;
     extra[k] = typeof snap[k] === 'string' ? clip(snap[k], 40) : snap[k];
@@ -182,13 +191,12 @@ function note(action, snap) {
     const sig = action + JSON.stringify(extra);
     if (sig === lastVital) return;
     clearTimeout(vitalTimer);
-    vitalTimer = setTimeout(() => {
-      lastVital = sig;
-      sendCheckpoint(action, extra);
-    }, 2000);
+    pendingVital = { action: action, extra: extra, sig: sig };
+    vitalTimer = setTimeout(flushVital, 2000);
     markUsed();
     return;
   }
+  flushVital();
   if (action === 'simulation_started') sendStarted(extra);
   sendCheckpoint(action, extra);
   markUsed();
@@ -216,7 +224,7 @@ function leave() {
   const id = ensureClient();
   if (!code || !id) return;
   exited = true;
-  clearTimeout(vitalTimer);
+  flushVital();
   const metadata = Object.assign({ kind: 'monitor', action: 'exited' }, personMeta(readStore() || {}));
   metadata.deviceRole = mode;
   const body = eventBody('case_exited', `mon.${code}.${id}.exit`, metadata);

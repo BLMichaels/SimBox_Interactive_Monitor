@@ -111,7 +111,7 @@ function rampVal(key, fallback) {
 ['hr', 'spo2', 'rr', 'temp', 'perf', 'etco2', 'imco2'].forEach((k) => (ramp[k] = { from: S[k], to: S[k], t0: 0, dur: 0 }));
 const cur = (k) => rampVal(k, S[k]);
 
-function commit(instant) {
+function commit(instant, track) {
   const prev = S;
   S = deep(D);
   const dur = instant ? 0 : S.transition;
@@ -124,7 +124,10 @@ function commit(instant) {
   setPending(false);
   if (MODE === 'controller' && !applyingRemote) {
     REMOTE.send({ t: 'state', s: S, instant: !!instant });
-    trackMonitor(S.standby ? 'standby' : 'vitals');
+    if (track !== false) {
+      const named = track && track.action;
+      trackMonitor(named || (S.standby ? 'standby' : 'vitals'), track && track.extra);
+    }
   }
 }
 function monitorSnap(extra) {
@@ -742,8 +745,8 @@ function setPending(p) {
   b.disabled = !p; b.classList.toggle('pending', p);
   b.textContent = p ? 'Apply changes' : (live ? 'Live' : 'No changes');
 }
-function changed() {
-  if (live) commit(false); else setPending(true); updateQuickDim();
+function changed(track) {
+  if (live) commit(false, track); else setPending(true); updateQuickDim();
 }
 
 function numRow(label, key, min, max, step, color) {
@@ -806,7 +809,7 @@ function goStep(st) {
   D = Object.assign(sanitize(st.s), keep);
   D.standby = wasStandby;
   activeStep = st.id;
-  commit(false);
+  commit(false, false);
   refreshPanel(true);
 }
 function stepAction(act, id) {
@@ -819,7 +822,7 @@ function stepAction(act, id) {
   else if (act === 'del') { if (!confirmDel(id)) return; steps.splice(i, 1); if (activeStep === id) activeStep = null; }
   pushSteps(); refreshPanel(true);
   if (act === 'update') flash(id);
-  if (act === 'update' || act === 'del') trackMonitor('step', { stepName, stepAct: act });
+  if (act === 'update' || act === 'del' || act === 'up' || act === 'down') trackMonitor('step', { stepName, stepAct: act });
 }
 let pendingDel = null, pendingDelT = 0;
 function confirmDel(id) {
@@ -890,18 +893,28 @@ function nudge(key, d) {
   const v = clamp(+(+get(key) + d).toFixed(q.dec), q.min, q.max);
   set(key, v);
   pBody.querySelectorAll(`[data-k="${key}"]`).forEach((o) => (o.value = v));
-  changed();
+  changed(false);
 }
-let holdT = null, holdI = null;
-function stopHold() { clearTimeout(holdT); clearInterval(holdI); holdT = holdI = null; }
+let holdT = null, holdI = null, gesture = null;
+function stopHold() {
+  clearTimeout(holdT); clearInterval(holdI); holdT = holdI = null;
+  if (!gesture) return;
+  const g = gesture; gesture = null;
+  const extra = { control: g.key, direction: g.d > 0 ? 'up' : 'down' };
+  const raw = Number(get(g.key));
+  if (Number.isFinite(raw)) extra[g.key === 'temp' ? 'tempF' : g.key] = g.key === 'temp' ? Math.round(raw * 10) / 10 : Math.round(raw);
+  trackMonitor('control', extra);
+}
 pBody.addEventListener('pointerdown', (e) => {
   const b = e.target.closest('[data-q]'); if (!b) return;
   e.preventDefault();
   const key = b.dataset.q, d = +b.dataset.d;
+  gesture = { key, d };
   nudge(key, d);
-  stopHold();
+  clearTimeout(holdT); clearInterval(holdI);
   holdT = setTimeout(() => { holdI = setInterval(() => nudge(key, d), 90); }, 420);
 });
+window.addEventListener('pagehide', () => { if (gesture) stopHold(); }, true);
 ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => pBody.addEventListener(ev, stopHold));
 window.addEventListener('blur', stopHold);
 
@@ -1009,8 +1022,8 @@ pBody.addEventListener('input', (e) => {
   pBody.querySelectorAll(`[data-k="${k}"]`).forEach((o) => { if (o === el) return; if (o.type === 'checkbox') o.checked = !!v; else o.value = v; });
   if (k === 'alarmText' && D.alarmMode !== 'custom') { D.alarmMode = 'custom'; refreshChips('alarmMode'); }
   if (k === 'sndAlarm' || k === 'sndPulse') audio();
-  if (['sweep', 'show.pleth', 'show.co2', 'co2Sweep'].includes(k) && live) { commit(false); fit(); return; }
-  changed();
+  if (['sweep', 'show.pleth', 'show.co2', 'co2Sweep'].includes(k) && live) { commit(false, { extra: { control: k } }); fit(); return; }
+  changed({ extra: { control: String(k).slice(0, 40) } });
 });
 function refreshChips(key) {
   pBody.querySelectorAll(`[data-chips="${key}"] .chip`).forEach((c) => c.classList.toggle('on', c.dataset.v === get(key)));
@@ -1026,17 +1039,19 @@ pBody.addEventListener('click', (e) => {
     const openIdx = [...pBody.querySelectorAll('details')].map((d) => d.open);
     renderPanel();
     pBody.querySelectorAll('details').forEach((d, i) => (d.open = openIdx[i]));
-    changed();
+    changed(false);
     trackMonitor('preset', { preset: String(c.dataset.preset || '').slice(0, 40) });
     return;
   }
   if (c) {
-    const box = c.parentElement; const key = box.dataset.chips; set(key, c.dataset.v); refreshChips(key); changed();
-    if (key === 'rhythm') trackMonitor('rhythm', { rhythm: String(c.dataset.v || '').slice(0, 24) });
+    const box = c.parentElement; const key = box.dataset.chips; set(key, c.dataset.v); refreshChips(key);
+    if (key === 'rhythm') { changed(false); trackMonitor('rhythm', { rhythm: String(c.dataset.v || '').slice(0, 24) }); return; }
+    if (key === 'alarmMode' || key === 'alarmLevel') { changed(false); trackMonitor('alarm', { control: key, choice: String(c.dataset.v || '').slice(0, 24) }); return; }
+    changed({ extra: { control: key } });
     return;
   }
-  if (e.target.closest('[data-bpnow]') || e.target.id === 'bpNow') { if (!live) commit(false); measureBP(); if (MODE === 'controller') REMOTE.send({ t: 'cmd', c: 'nibp' }); trackMonitor('nibp'); }
-  if (e.target.closest('[data-start]')) { D.standby = false; commit(true); trackMonitor('simulation_started'); refreshPanel(true); return; }
+  if (e.target.closest('[data-bpnow]') || e.target.id === 'bpNow') { if (!live) commit(false, false); measureBP(); if (MODE === 'controller') REMOTE.send({ t: 'cmd', c: 'nibp' }); trackMonitor('nibp'); }
+  if (e.target.closest('[data-start]')) { D.standby = false; commit(true, false); trackMonitor('simulation_started'); refreshPanel(true); return; }
   if (e.target.id === 'silence') { silence(); trackMonitor('silence'); }
 });
 
@@ -1055,9 +1070,10 @@ pBody.addEventListener('keydown', (e) => {
 });
 $('liveMode').addEventListener('change', (e) => {
   live = e.target.checked;
-  if (live) commit(false); else setPending(false);
+  trackMonitor('live', { liveOn: live ? 1 : 0 });
+  if (live) commit(false, false); else setPending(false);
 });
-$('applyBtn').addEventListener('click', () => commit(false));
+$('applyBtn').addEventListener('click', () => commit(false, { action: 'apply' }));
 
 const panel = $('panel');
 function togglePanel(force) {
