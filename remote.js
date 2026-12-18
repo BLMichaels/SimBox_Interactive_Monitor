@@ -64,7 +64,7 @@ function fitLanding() {
     if (land.hidden) { land.style.zoom = ''; return; }
     land.style.zoom = '1';
     const needed = land.scrollHeight;
-    const avail = land.clientHeight;
+    const avail = window.innerHeight || land.clientHeight;
     const scale = needed > avail + 2 ? Math.max(window.innerWidth > 520 ? 0.72 : 0.7, Math.min(1, avail / needed)) : 1;
     land.style.zoom = scale === 1 ? '' : String(Math.round(scale * 1000) / 1000);
   });
