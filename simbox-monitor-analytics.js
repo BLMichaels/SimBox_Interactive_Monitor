@@ -2,6 +2,8 @@
 'use strict';
 
 const ENDPOINT = 'https://ututhxkwvhpnoyrfjzbu.supabase.co/functions/v1/record-simbox-event';
+const RESUME_ENDPOINT = 'https://ututhxkwvhpnoyrfjzbu.supabase.co/functions/v1/resume-simbox-monitor';
+const RESUME_RE = /^[A-Za-z0-9_-]{12,40}$/;
 const CASE_KEY = 'SimBox_Interactive_Monitor';
 const APP_VERSION = '1.0.0';
 const STORE = 'simbox-monitor-roster';
@@ -45,14 +47,83 @@ function rememberScreen(screen) {
   const saved = readStore();
   if (!saved || !saved.code) return;
   saved.screen = screen || 'landing';
+  if (!RESUME_RE.test(saved.resume || '')) saved.resume = resumeToken();
   writeStore(saved);
+  scheduleResumeSave();
+  announceUrl();
+}
+function resumeToken() {
+  const saved = readStore();
+  if (saved && RESUME_RE.test(saved.resume || '')) return saved.resume;
+  const a = new Uint32Array(3);
+  crypto.getRandomValues(a);
+  return Array.from(a, (n) => n.toString(36)).join('').slice(0, 18);
+}
+function handoffUrl() {
+  const saved = readStore();
+  const url = new URL(location.pathname, location.origin);
+  if (saved && ROOM_RE.test(saved.code || '') && RESUME_RE.test(saved.resume || '')) {
+    url.searchParams.set('resume', saved.resume);
+    url.searchParams.set('room', saved.code);
+    if (saved.screen === 'monitor' || saved.screen === 'controller') url.searchParams.set('role', saved.screen);
+  } else if (location.search) {
+    return location.href;
+  }
+  return url.toString();
 }
 function announceUrl() {
   try {
     if (window.parent && window.parent !== window) {
-      window.parent.postMessage({ type: 'simbox-monitor-url', href: location.href }, '*');
+      window.parent.postMessage({ type: 'simbox-monitor-url', href: handoffUrl() }, '*');
     }
   } catch (e) {}
+}
+let pendingSnapshot = null;
+let saveTimer = null;
+function snapshotNow() {
+  const mon = window.MON;
+  if (!mon || typeof mon.snapshot !== 'function') return { state: null, steps: null };
+  try { return mon.snapshot(); } catch (e) { return { state: null, steps: null }; }
+}
+function saveResume() {
+  const saved = readStore();
+  if (!saved || !ROOM_RE.test(saved.code || '') || !saved.email || !RESUME_RE.test(saved.resume || '')) return;
+  const snap = snapshotNow();
+  const screen = saved.screen === 'monitor' || saved.screen === 'controller' ? saved.screen : 'landing';
+  const body = JSON.stringify({
+    action: 'save',
+    token: saved.resume,
+    room: saved.code,
+    email: saved.email,
+    participants: saved.participants,
+    screen,
+    state: snap.state,
+    steps: snap.steps,
+  });
+  try {
+    fetch(RESUME_ENDPOINT, { method: 'POST', headers: { 'content-type': 'application/json' }, body, keepalive: true }).catch(() => {});
+  } catch (e) {}
+}
+function scheduleResumeSave() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(saveResume, 700);
+}
+function applyPendingSnapshot() {
+  if (!pendingSnapshot || !window.MON || typeof window.MON.restore !== 'function') return;
+  window.MON.restore(pendingSnapshot);
+  pendingSnapshot = null;
+  scheduleResumeSave();
+}
+async function loadResume(token) {
+  const res = await fetch(RESUME_ENDPOINT, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ action: 'load', token }),
+  });
+  if (!res.ok) return null;
+  const row = await res.json();
+  if (!row || !ROOM_RE.test(row.room || '')) return null;
+  return row;
 }
 function phoneScreen() {
   const shortSide = Math.min(window.screen.width || 0, window.screen.height || 0);
@@ -61,7 +132,8 @@ function phoneScreen() {
 function openCurrentScreen() {
   const embedded = window.self !== window.top;
   if (embedded && phoneScreen()) {
-    window.open(location.href, '_blank', 'noopener');
+    saveResume();
+    window.open(handoffUrl(), '_blank', 'noopener');
     return;
   }
   goFullscreen();
@@ -229,6 +301,7 @@ function note(action, snap) {
     if (!snap || snap[k] === undefined || snap[k] === '') return;
     extra[k] = typeof snap[k] === 'string' ? clip(snap[k], 40) : snap[k];
   });
+  scheduleResumeSave();
   if (action === 'vitals' || action === 'standby') {
     const sig = action + JSON.stringify(extra);
     if (sig === lastVital) return;
@@ -277,7 +350,7 @@ function leave() {
   postEvent(body).catch(() => {});
 }
 
-window.SimBoxMonitorAnalytics = { note, opened, rememberScreen, announceUrl, openCurrentScreen, clearStore };
+window.SimBoxMonitorAnalytics = { note, opened, rememberScreen, announceUrl, openCurrentScreen, clearStore, applyPendingSnapshot, scheduleResumeSave };
 
 function formPerson() {
   return {
@@ -346,7 +419,10 @@ async function submit(ev) {
     participantCount: person.participants,
   };
   try {
+    person.resume = resumeToken();
+    person.screen = 'landing';
     writeStore(person);
+    saveResume();
     await postEvent(eventBody('case_checkpoint', `mon.${person.code}.${person.clientId}.roster`, metadata));
     const params = new URLSearchParams(location.search);
     const role = params.get('role');
@@ -359,11 +435,12 @@ async function submit(ev) {
   }
 }
 
-function boot() {
+async function boot() {
   const params = new URLSearchParams(location.search);
   const urlRoom = clean(params.get('room'));
   const urlRole = params.get('role');
-  const saved = readStore();
+  const resume = String(params.get('resume') || '');
+  let saved = readStore();
   const change = $('changeSession');
   if (change) change.addEventListener('click', () => {
     clearStore();
@@ -373,8 +450,30 @@ function boot() {
     btn.addEventListener('click', openCurrentScreen);
   });
   $('gateForm').addEventListener('submit', submit);
-  window.addEventListener('pagehide', leave);
+  window.addEventListener('pagehide', () => { saveResume(); leave(); });
+  setInterval(() => { if (readStore()) saveResume(); }, 8000);
   announceUrl();
+  if (RESUME_RE.test(resume)) {
+    try {
+      const row = await loadResume(resume);
+      if (row) {
+        const screen = row.screen === 'monitor' || row.screen === 'controller' ? row.screen : '';
+        writeStore({
+          code: row.room,
+          clientId: (saved && saved.clientId) || clientId(),
+          role: 'facilitator',
+          email: clip(row.email, 64).toLowerCase(),
+          participants: Math.round(Number(row.participants)),
+          at: new Date().toISOString(),
+          screen: screen || 'landing',
+          resume,
+        });
+        pendingSnapshot = (row.state || row.steps) ? { state: row.state, steps: row.steps } : null;
+        enter(row.room, screen);
+        return;
+      }
+    } catch (e) {}
+  }
   const pendingRole = urlRole === 'monitor' || urlRole === 'controller' ? urlRole : '';
   // A QR code or controller link already names the room and the screen. Open it.
   // A visit with no role is the facilitator, even if a room code is in the address.

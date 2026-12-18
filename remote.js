@@ -274,7 +274,12 @@ function start(r, code) {
   window.REMOTE = { role, room, send };
   const s = document.createElement('script');
   s.src = 'app.js?v=' + (window.__V || Date.now().toString(36));
-  s.onload = connect;
+  s.onload = () => {
+    connect();
+    if (window.SimBoxMonitorAnalytics && window.SimBoxMonitorAnalytics.applyPendingSnapshot) {
+      window.SimBoxMonitorAnalytics.applyPendingSnapshot();
+    }
+  };
   document.body.appendChild(s);
   if (window.SimBoxMonitorAnalytics) window.SimBoxMonitorAnalytics.opened(role);
 }

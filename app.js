@@ -1131,6 +1131,16 @@ window.MON = {
   },
   hasSteps() { return steps.length > 0; },
   pushSteps,
+  snapshot() { return { state: deep(S), steps: steps.map(stepPayload) }; },
+  restore(snap) {
+    if (!snap || typeof snap !== 'object') return;
+    if (snap.state) this.applyRemote(snap.state, true);
+    if (Array.isArray(snap.steps)) this.setSteps(snap.steps);
+    if (REMOTE) {
+      this.pushState(true);
+      if (this.hasSteps()) this.pushSteps();
+    }
+  },
   cmd(c) { if (c === 'nibp') measureBP(); else if (c === 'silence') silence(true); },
 };
 if (MODE === 'controller') {
