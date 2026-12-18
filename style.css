@@ -154,11 +154,18 @@ label.role > span { display: grid; gap: 4px; }
 #asController { border-color: #1f5fb8; }
 .l-steps { margin: 0; padding-left: 20px; color: #93a59d; font-size: 13px; line-height: 1.6; }
 .l-err { margin: -8px 0 0; color: #ff8a95; font-size: 13px; min-height: 1em; }
-@media (max-width: 520px), (max-height: 760px) {
+@media (max-width: 520px) {
   .l-roles, fieldset.l-roles, .l-grid { grid-template-columns: 1fr; }
   .l-card { padding: 20px; }
-  .landing { justify-content: flex-start; padding-top: 12px; }
-  .l-logo { margin-top: 4px; margin-bottom: 8px; }
+}
+@media (max-height: 900px) and (min-width: 521px) {
+  .landing { justify-content: flex-start; gap: 6px; padding: 12px 16px 16px; }
+  .l-logo { width: min(240px, 42%); margin-top: 0; margin-bottom: 0; }
+  .l-card { gap: 12px; padding: 16px 20px; }
+  .role { padding: 12px; }
+  .l-qr-code { width: 72px; height: 72px; }
+  .l-babies { width: 72px; margin-top: 0; }
+  .l-steps { line-height: 1.4; }
 }
 
 /* ---------------- Remote: monitor chip ---------------- */

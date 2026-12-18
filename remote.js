@@ -55,6 +55,28 @@ input.addEventListener('input', drawLandQr);
 $('newCode').addEventListener('click', drawLandQr);
 window.__qrReady = drawLandQr;
 drawLandQr();
+
+let fittingLanding = false;
+function fitLanding() {
+  if (fittingLanding) return;
+  fittingLanding = true;
+  document.querySelectorAll('.landing').forEach((land) => {
+    if (land.hidden) { land.style.zoom = ''; return; }
+    land.style.zoom = '1';
+    const needed = land.scrollHeight;
+    const avail = land.clientHeight;
+    const wide = window.innerWidth > 520;
+    const scale = wide && needed > avail + 2 ? Math.max(0.72, Math.min(1, avail / needed)) : 1;
+    land.style.zoom = scale === 1 ? '' : String(Math.round(scale * 1000) / 1000);
+  });
+  fittingLanding = false;
+}
+window.addEventListener('resize', fitLanding);
+if (window.ResizeObserver) {
+  document.querySelectorAll('.landing').forEach((land) => new ResizeObserver(fitLanding).observe(land));
+}
+new MutationObserver(fitLanding).observe(document.body, { attributes: true, subtree: true, attributeFilter: ['hidden'] });
+fitLanding();
 $('landShare').addEventListener('click', () => openShare(clean(input.value)));
 $('ctlShare').addEventListener('click', () => openShare(room));
 function goHome() { location.href = location.pathname; }
